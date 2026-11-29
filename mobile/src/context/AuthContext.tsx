@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   authApi,
@@ -6,9 +7,12 @@ import {
 } from '../services/api';
 import { clearAllScheduledNotifications } from '../services/notifications';
 import {
+  clearAuthSnapshot,
   deleteAuthToken,
+  getAuthSnapshot,
   getAuthToken,
   isOnboardingCompleted,
+  saveAuthSnapshot,
   saveAuthToken,
   setOnboardingCompleted,
 } from '../services/storage';
@@ -41,7 +45,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null);
 
   const signOut = useCallback(async () => {
-    await deleteAuthToken();
+    await Promise.all([deleteAuthToken(), clearAuthSnapshot()]);
     await clearAllScheduledNotifications().catch(() => undefined);
     setUser(null);
     setNotificationPreferences(null);
@@ -62,15 +66,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setHasCompletedOnboarding(onboarded);
 
         if (token) {
-          const me = await authApi.getMe();
-          if (!active) return;
-          setUser(me.user);
-          setNotificationPreferences(me.notificationPreferences);
+          try {
+            const me = await authApi.getMe();
+            if (!active) return;
+            setUser(me.user);
+            setNotificationPreferences(me.notificationPreferences);
+            await saveAuthSnapshot(me);
+          } catch (err) {
+            if (isAxiosError(err) && (err.response?.status === 401 || err.response?.status === 403)) {
+              await Promise.all([deleteAuthToken(), clearAuthSnapshot()]);
+              if (active) setUser(null);
+            } else {
+              const cached = await getAuthSnapshot<{
+                user: User;
+                notificationPreferences: NotificationPreference;
+              }>();
+              if (active && cached?.user) {
+                setUser(cached.user);
+                setNotificationPreferences(cached.notificationPreferences);
+              }
+            }
+          }
         } else {
           setUser(null);
         }
       } catch {
-        await deleteAuthToken();
         if (active) setUser(null);
       } finally {
         if (active) setIsLoading(false);
@@ -85,7 +105,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     try {
       const data = await authApi.login({ email, password });
-      await saveAuthToken(data.token);
+      await Promise.all([
+        saveAuthToken(data.token),
+        saveAuthSnapshot({ user: data.user, notificationPreferences: data.notificationPreferences }),
+      ]);
       setUser(data.user);
       setNotificationPreferences(data.notificationPreferences);
     } catch (err) {
@@ -99,7 +122,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     try {
       const data = await authApi.register({ name, email, password, phone });
-      await saveAuthToken(data.token);
+      await Promise.all([
+        saveAuthToken(data.token),
+        saveAuthSnapshot({ user: data.user, notificationPreferences: data.notificationPreferences }),
+      ]);
       setUser(data.user);
       setNotificationPreferences(data.notificationPreferences);
     } catch (err) {

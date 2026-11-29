@@ -204,6 +204,8 @@ export interface CostAnalysisResult {
   productAgeYears: number;
   averageYearlyOwnershipCost: number;
   resaleRecoveryAmount: number;
+  estimatedResaleValue?: number;
+  resaleEstimateDisclaimer?: string;
   netOwnershipCost: number;
   breakdown: { key: string; label: string; amount: number; percent: number; color: string }[];
 }
@@ -389,7 +391,11 @@ export interface DashboardData {
     activeAmcContracts: number;
     pendingClaims: number;
     upcomingMaintenance: number;
+    totalRepairExpenses?: number;
+    totalMaintenanceExpenses?: number;
+    totalAmcExpenses?: number;
   };
+  categoryDistribution?: { category: string; count: number; totalValue: number }[];
   recentlyAddedProducts: Product[];
   upcomingExpiries: Product[];
   recentlyRepairedProducts: RepairRecord[];

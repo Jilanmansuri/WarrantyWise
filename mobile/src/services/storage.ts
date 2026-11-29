@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 const TOKEN_KEY = 'warrantywise_auth_token';
+const AUTH_SNAPSHOT_KEY = 'warrantywise_auth_snapshot';
 const ONBOARDING_KEY = 'warrantywise_onboarding_done';
 const CUSTOM_API_URL_KEY = 'warrantywise_custom_api_url';
 const DISCOVERED_API_URL_KEY = 'warrantywise_discovered_api_url';
@@ -30,6 +31,24 @@ export async function deleteAuthToken(): Promise<void> {
     return;
   }
   await SecureStore.deleteItemAsync(TOKEN_KEY);
+}
+
+export async function saveAuthSnapshot(snapshot: { user: unknown; notificationPreferences: unknown }): Promise<void> {
+  await AsyncStorage.setItem(AUTH_SNAPSHOT_KEY, JSON.stringify(snapshot));
+}
+
+export async function getAuthSnapshot<T>(): Promise<T | null> {
+  const raw = await AsyncStorage.getItem(AUTH_SNAPSHOT_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearAuthSnapshot(): Promise<void> {
+  await AsyncStorage.removeItem(AUTH_SNAPSHOT_KEY);
 }
 
 export async function setOnboardingCompleted(completed: boolean): Promise<void> {
