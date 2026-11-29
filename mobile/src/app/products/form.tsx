@@ -10,8 +10,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { ActivityIndicator, Button, Chip, Switch, TextInput } from 'react-native-paper';
-import { AppCard, ErrorBanner, FormContainer } from '../../components/ui/Common';
+import { ActivityIndicator, Button, Chip, Switch } from 'react-native-paper';
+import { AppCard, ErrorBanner, FormContainer, FormInput } from '../../components/ui/Common';
 import { DatePickerField } from '../../components/ui/DatePickerField';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -306,54 +306,17 @@ export default function ProductFormScreen() {
           {error ? <ErrorBanner message={error} /> : null}
 
           <Text style={styles.sectionHeading}>Product Information</Text>
-          <TextInput
-            mode="outlined"
-            label="Product Name *"
-            value={productName}
-            onChangeText={setProductName}
-            style={styles.input}
-            outlineStyle={styles.outline}
-          />
-          <TextInput
-            mode="outlined"
-            label="Brand *"
-            value={brand}
-            onChangeText={setBrand}
-            style={styles.input}
-            outlineStyle={styles.outline}
-          />
+          <FormInput label="Product Name *" value={productName} onChangeText={setProductName} />
+          <FormInput label="Brand *" value={brand} onChangeText={setBrand} />
           <View style={styles.twoCol}>
-            <TextInput
-              mode="outlined"
-              label="Model Number"
-              value={modelNumber}
-              onChangeText={setModelNumber}
-              style={[styles.input, styles.half]}
-              outlineStyle={styles.outline}
-            />
-            <TextInput
-              mode="outlined"
-              label="Serial Number"
-              value={serialNumber}
-              onChangeText={setSerialNumber}
-              style={[styles.input, styles.half]}
-              outlineStyle={styles.outline}
-            />
+            <FormInput label="Model Number" value={modelNumber} onChangeText={setModelNumber} half />
+            <FormInput label="Serial Number" value={serialNumber} onChangeText={setSerialNumber} half />
           </View>
 
           <Text style={styles.label}>Category *</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.catRow}
-          >
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
             {PRODUCT_CATEGORIES.map((cat) => (
-              <Chip
-                key={cat}
-                selected={category === cat}
-                onPress={() => setCategory(cat)}
-                style={styles.chip}
-              >
+              <Chip key={cat} selected={category === cat} onPress={() => setCategory(cat)} style={styles.chip}>
                 {cat}
               </Chip>
             ))}
@@ -369,78 +332,44 @@ export default function ProductFormScreen() {
             }}
           />
           <View style={styles.twoCol}>
-            <TextInput
-              mode="outlined"
+            <FormInput
               label="Purchase Price"
               value={purchasePrice}
               onChangeText={setPurchasePrice}
               keyboardType="decimal-pad"
-              style={[styles.input, styles.half]}
-              outlineStyle={styles.outline}
+              half
             />
-            <TextInput
-              mode="outlined"
+            <FormInput
               label="Currency (USD/INR)"
               value={currency}
               onChangeText={(t) => setCurrency(t.toUpperCase())}
               maxLength={5}
-              style={[styles.input, styles.half]}
-              outlineStyle={styles.outline}
+              half
             />
           </View>
-          <TextInput
-            mode="outlined"
-            label="Seller Name"
-            value={sellerName}
-            onChangeText={setSellerName}
-            style={styles.input}
-            outlineStyle={styles.outline}
-          />
-          <TextInput
-            mode="outlined"
-            label="Invoice Number"
-            value={invoiceNumber}
-            onChangeText={setInvoiceNumber}
-            style={styles.input}
-            outlineStyle={styles.outline}
-          />
+          <FormInput label="Seller Name" value={sellerName} onChangeText={setSellerName} />
+          <FormInput label="Invoice Number" value={invoiceNumber} onChangeText={setInvoiceNumber} />
 
           <Text style={styles.sectionHeading}>Standard Warranty</Text>
-          <DatePickerField
-            label="Warranty Start Date *"
-            value={warrantyStartDate}
-            onChange={setWarrantyStartDate}
-          />
-          <TextInput
-            mode="outlined"
+          <DatePickerField label="Warranty Start Date *" value={warrantyStartDate} onChange={setWarrantyStartDate} />
+          <FormInput
             label="Standard Duration (Months) *"
             value={warrantyDurationMonths}
             onChangeText={setWarrantyDurationMonths}
             keyboardType="number-pad"
-            style={styles.input}
-            outlineStyle={styles.outline}
           />
 
           <View style={styles.switchRow}>
             <Text style={styles.switchLabel}>Override Standard End Date Manually</Text>
-            <Switch
-              value={customEndDateEnabled}
-              onValueChange={setCustomEndDateEnabled}
-              color={Palette.primary}
-            />
+            <Switch value={customEndDateEnabled} onValueChange={setCustomEndDateEnabled} color={Palette.primary} />
           </View>
 
           {customEndDateEnabled ? (
-            <DatePickerField
-              label="Warranty End Date"
-              value={customWarrantyEndDate}
-              onChange={setCustomWarrantyEndDate}
-            />
+            <DatePickerField label="Warranty End Date" value={customWarrantyEndDate} onChange={setCustomWarrantyEndDate} />
           ) : (
             <View style={styles.calcBox}>
               <Text style={styles.calcText}>
-                Standard Expiry (leap-year adjusted):{' '}
-                <Text style={styles.calcBold}>{warrantyEndDate}</Text>
+                Standard Expiry (leap-year adjusted): <Text style={styles.calcBold}>{warrantyEndDate}</Text>
               </Text>
             </View>
           )}
@@ -448,40 +377,29 @@ export default function ProductFormScreen() {
           {/* Extended Warranty */}
           <View style={styles.switchRow}>
             <Text style={styles.switchLabel}>Add Extended Warranty / Protection Plan</Text>
-            <Switch
-              value={hasExtendedWarranty}
-              onValueChange={setHasExtendedWarranty}
-              color={Palette.primary}
-            />
+            <Switch value={hasExtendedWarranty} onValueChange={setHasExtendedWarranty} color={Palette.primary} />
           </View>
           {hasExtendedWarranty ? (
             <View style={styles.subBox}>
-              <TextInput
-                mode="outlined"
+              <FormInput
                 label="Extended Provider (e.g. AppleCare+)"
                 value={extendedWarrantyProvider}
                 onChangeText={setExtendedWarrantyProvider}
-                style={styles.input}
-                outlineStyle={styles.outline}
               />
               <View style={styles.twoCol}>
-                <TextInput
-                  mode="outlined"
+                <FormInput
                   label="Extended Months"
                   value={extendedWarrantyMonths}
                   onChangeText={setExtendedWarrantyMonths}
                   keyboardType="number-pad"
-                  style={[styles.input, styles.half]}
-                  outlineStyle={styles.outline}
+                  half
                 />
-                <TextInput
-                  mode="outlined"
+                <FormInput
                   label="Plan Cost"
                   value={extendedWarrantyCost}
                   onChangeText={setExtendedWarrantyCost}
                   keyboardType="decimal-pad"
-                  style={[styles.input, styles.half]}
-                  outlineStyle={styles.outline}
+                  half
                 />
               </View>
             </View>
@@ -495,11 +413,7 @@ export default function ProductFormScreen() {
             </Text>
           ) : (
             <>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.catRow}
-              >
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
                 <Chip
                   selected={!familyMemberId}
                   onPress={() => {
@@ -524,11 +438,7 @@ export default function ProductFormScreen() {
               {familyMemberId ? (
                 <View style={styles.switchRow}>
                   <Text style={styles.switchLabel}>Share with linked member account</Text>
-                  <Switch
-                    value={sharedWithFamily}
-                    onValueChange={setSharedWithFamily}
-                    color={Palette.primary}
-                  />
+                  <Switch value={sharedWithFamily} onValueChange={setSharedWithFamily} color={Palette.primary} />
                 </View>
               ) : null}
             </>
@@ -538,24 +448,11 @@ export default function ProductFormScreen() {
           <Text style={styles.sectionHeading}>Lifecycle &amp; Warranty Transfer</Text>
           <View style={styles.switchRow}>
             <Text style={styles.switchLabel}>Warranty Transferable on Resale</Text>
-            <Switch
-              value={warrantyTransferable}
-              onValueChange={setWarrantyTransferable}
-              color={Palette.primary}
-            />
+            <Switch value={warrantyTransferable} onValueChange={setWarrantyTransferable} color={Palette.primary} />
           </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.catRow}
-          >
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
             {LIFECYCLE_STATUSES.map((st) => (
-              <Chip
-                key={st}
-                selected={lifecycleStatus === st}
-                onPress={() => setLifecycleStatus(st)}
-                style={styles.chip}
-              >
+              <Chip key={st} selected={lifecycleStatus === st} onPress={() => setLifecycleStatus(st)} style={styles.chip}>
                 {st}
               </Chip>
             ))}
@@ -564,43 +461,24 @@ export default function ProductFormScreen() {
           {lifecycleStatus === 'Resold' ? (
             <View style={styles.subBox}>
               <View style={styles.twoCol}>
-                <TextInput
-                  mode="outlined"
+                <FormInput
                   label="Resale Price"
                   value={resalePrice}
                   onChangeText={setResalePrice}
                   keyboardType="decimal-pad"
-                  style={[styles.input, styles.half]}
-                  outlineStyle={styles.outline}
+                  half
                 />
-                <TextInput
-                  mode="outlined"
-                  label="Buyer Name"
-                  value={resaleBuyerName}
-                  onChangeText={setResaleBuyerName}
-                  style={[styles.input, styles.half]}
-                  outlineStyle={styles.outline}
-                />
+                <FormInput label="Buyer Name" value={resaleBuyerName} onChangeText={setResaleBuyerName} half />
               </View>
               <DatePickerField label="Resale Date" value={resaleDate} onChange={setResaleDate} />
               {warrantyTransferable ? (
                 <>
-                  <TextInput
-                    mode="outlined"
-                    label="Warranty Transferred To (Name)"
-                    value={transferredToName}
-                    onChangeText={setTransferredToName}
-                    style={styles.input}
-                    outlineStyle={styles.outline}
-                  />
-                  <TextInput
-                    mode="outlined"
+                  <FormInput label="Warranty Transferred To (Name)" value={transferredToName} onChangeText={setTransferredToName} />
+                  <FormInput
                     label="Warranty Transferred To (Email)"
                     value={transferredToEmail}
                     onChangeText={setTransferredToEmail}
                     autoCapitalize="none"
-                    style={styles.input}
-                    outlineStyle={styles.outline}
                   />
                 </>
               ) : null}
@@ -608,42 +486,26 @@ export default function ProductFormScreen() {
           ) : null}
 
           {lifecycleStatus === 'Disposed' ? (
-            <TextInput
-              mode="outlined"
+            <FormInput
               label="Disposal / Recycling Method"
               value={disposalMethod}
               onChangeText={setDisposalMethod}
               placeholder="e.g. Certified E-Waste Recycler"
-              style={styles.input}
-              outlineStyle={styles.outline}
             />
           ) : null}
 
           <Text style={styles.sectionHeading}>Attachments &amp; Notes</Text>
           <View style={styles.attachRow}>
-            <Button
-              mode="outlined"
-              icon="image-plus"
-              onPress={handlePickProductImage}
-              style={styles.attachBtn}
-            >
+            <Button mode="outlined" icon="image-plus" onPress={handlePickProductImage} style={styles.attachBtn}>
               {productImageAsset ? 'Change Photo' : 'Product Photo'}
             </Button>
-            <Button
-              mode="outlined"
-              icon="file-document-plus-outline"
-              onPress={handlePickInvoice}
-              style={styles.attachBtn}
-            >
+            <Button mode="outlined" icon="file-document-plus-outline" onPress={handlePickInvoice} style={styles.attachBtn}>
               {invoiceAsset ? 'Change Invoice' : 'Attach Invoice'}
             </Button>
           </View>
 
           {productImageAsset?.uri || existingImageUrl ? (
-            <Image
-              source={{ uri: productImageAsset?.uri || existingImageUrl }}
-              style={styles.previewImg}
-            />
+            <Image source={{ uri: productImageAsset?.uri || existingImageUrl }} style={styles.previewImg} />
           ) : null}
 
           {invoiceAsset ? (
@@ -652,15 +514,12 @@ export default function ProductFormScreen() {
             <Text style={styles.attachedName}>Purchase invoice already linked.</Text>
           ) : null}
 
-          <TextInput
-            mode="outlined"
+          <FormInput
             label="Additional Notes"
             value={additionalNotes}
             onChangeText={setAdditionalNotes}
             multiline
             numberOfLines={3}
-            style={styles.input}
-            outlineStyle={styles.outline}
           />
 
           <Button
@@ -682,29 +541,13 @@ export default function ProductFormScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  container: { flex: 1, backgroundColor: Palette.background },
-  content: { padding: Spacing.lg, paddingBottom: Spacing.xxxl },
-  sectionHeading: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Palette.primary,
-    marginTop: Spacing.md,
-    marginBottom: Spacing.sm,
-  },
+  sectionHeading: { fontSize: 15, fontWeight: '700', color: Palette.primary, marginTop: Spacing.md, marginBottom: Spacing.sm },
   helperText: { fontSize: 12, color: Palette.textMuted, marginBottom: Spacing.sm },
-  input: { marginBottom: Spacing.md, backgroundColor: Palette.surface },
-  outline: { borderRadius: Radii.md },
   twoCol: { flexDirection: 'row', gap: Spacing.sm },
-  half: { flex: 1 },
   label: { fontSize: 12, fontWeight: '600', color: Palette.textSecondary, marginBottom: 6 },
   catRow: { gap: 8, paddingBottom: Spacing.md },
   chip: { backgroundColor: Palette.background },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.md,
-  },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.md },
   switchLabel: { fontSize: 13, fontWeight: '500', color: Palette.textPrimary, flex: 1 },
   subBox: {
     backgroundColor: Palette.surfaceMuted,
@@ -714,29 +557,13 @@ const styles = StyleSheet.create({
     borderColor: Palette.border,
     marginBottom: Spacing.md,
   },
-  calcBox: {
-    backgroundColor: Palette.primaryLight,
-    borderRadius: Radii.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-  },
+  calcBox: { backgroundColor: Palette.primaryLight, borderRadius: Radii.md, padding: Spacing.md, marginBottom: Spacing.md },
   calcText: { fontSize: 13, color: Palette.primary },
   calcBold: { fontWeight: '800' },
   attachRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md },
   attachBtn: { flex: 1, borderRadius: Radii.md },
-  previewImg: {
-    width: '100%',
-    height: 140,
-    borderRadius: Radii.md,
-    marginBottom: Spacing.md,
-    backgroundColor: Palette.surfaceMuted,
-  },
-  attachedName: {
-    fontSize: 12,
-    color: Palette.success,
-    fontWeight: '600',
-    marginBottom: Spacing.md,
-  },
+  previewImg: { width: '100%', height: 140, borderRadius: Radii.md, marginBottom: Spacing.md, backgroundColor: Palette.surfaceMuted },
+  attachedName: { fontSize: 12, color: Palette.success, fontWeight: '600', marginBottom: Spacing.md },
   submitBtn: { borderRadius: Radii.md, marginTop: Spacing.sm },
   submitContent: { height: 48 },
 });

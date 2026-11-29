@@ -12,8 +12,7 @@ import {
 } from 'react-native';
 import { ActivityIndicator, Button, ProgressBar, TextInput } from 'react-native-paper';
 import QRCode from 'react-native-qrcode-svg';
-import { AppCard, EmptyState, ErrorBanner, OfflineBanner, StatusBadge } from '../../components/ui/Common';
-import { CostBreakdownChart } from '../../components/ui/CostBreakdownChart';
+import { AppCard, CostBreakdownChart, EmptyState, ErrorBanner, OfflineBanner, StatusBadge } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
 import { extractErrorMessage, productsApi, repairsApi } from '../../services/api';
@@ -27,6 +26,9 @@ import { loadCachedSlice, saveCachedSlice } from '../../services/storage';
 import { Palette, Radii, Spacing } from '../../theme/tokens';
 import { Product } from '../../types';
 import { formatCurrency, formatFileSize, formatReadableDate } from '../../utils/dateUtils';
+
+const scoreColorFor = (score: number, midThreshold: number) =>
+  score >= 80 ? Palette.success : score >= midThreshold ? Palette.warning : Palette.danger;
 
 export default function ProductDetailScreen() {
   const router = useRouter();
@@ -232,19 +234,8 @@ export default function ProductDetailScreen() {
   const hideAmounts = Boolean(user?.privacyHideAmounts);
   const isOwner = product.isOwner !== false;
 
-  const scoreColor =
-    claimReadiness.score >= 80
-      ? Palette.success
-      : claimReadiness.score >= 50
-        ? Palette.warning
-        : Palette.danger;
-
-  const healthColor =
-    (healthScore?.score || 0) >= 80
-      ? Palette.success
-      : (healthScore?.score || 0) >= 60
-        ? Palette.warning
-        : Palette.danger;
+  const scoreColor = scoreColorFor(claimReadiness.score, 50);
+  const healthColor = scoreColorFor(healthScore?.score || 0, 60);
 
   return (
     <>
@@ -320,7 +311,7 @@ export default function ProductDetailScreen() {
                 compact
                 icon="tools"
                 onPress={() =>
-                  router.push({ pathname: '/maintenance/form', params: { productId: product.id } })
+                  router.push({ pathname: '/maintenance', params: { productId: product.id } })
                 }
               >
                 + Maintenance
@@ -330,7 +321,7 @@ export default function ProductDetailScreen() {
                 compact
                 icon="file-certificate-outline"
                 onPress={() =>
-                  router.push({ pathname: '/amc/form', params: { productId: product.id } })
+                  router.push({ pathname: '/amc', params: { productId: product.id } })
                 }
               >
                 + AMC
@@ -340,7 +331,7 @@ export default function ProductDetailScreen() {
                 compact
                 icon="clipboard-check-outline"
                 onPress={() =>
-                  router.push({ pathname: '/claims/form', params: { productId: product.id } })
+                  router.push({ pathname: '/claims', params: { productId: product.id } })
                 }
               >
                 + Claim
@@ -763,28 +754,14 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: Spacing.xxxl },
   headerRow: { flexDirection: 'row', gap: Spacing.md, alignItems: 'center' },
   heroImg: { width: 68, height: 68, borderRadius: Radii.md, backgroundColor: Palette.surfaceMuted },
-  heroPlaceholder: {
-    width: 68,
-    height: 68,
-    borderRadius: Radii.md,
-    backgroundColor: Palette.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  heroPlaceholder: { width: 68, height: 68, borderRadius: Radii.md, backgroundColor: Palette.primaryLight, alignItems: 'center', justifyContent: 'center' },
   headerInfo: { flex: 1, gap: 4 },
   productTitle: { fontSize: 19, fontWeight: '800', color: Palette.textPrimary },
   brandText: { fontSize: 13, color: Palette.textSecondary },
   badgeRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 2 },
   actionRow: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.lg, flexWrap: 'wrap' },
   actionBtn: { flex: 1 },
-  quickLinkBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginTop: Spacing.sm,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
-  },
+  quickLinkBar: { flexDirection: 'row', justifyContent: 'space-around', marginTop: Spacing.sm, paddingTop: Spacing.sm, borderTopWidth: 1, borderTopColor: Palette.border },
   cardTitle: { fontSize: 16, fontWeight: '700', color: Palette.textPrimary, marginBottom: Spacing.xs },
   tierLabel: { fontSize: 12, fontWeight: '700', color: Palette.primaryAccent },
   daysRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginBottom: Spacing.sm },
@@ -795,29 +772,12 @@ const styles = StyleSheet.create({
   kvItem: { width: '46%' },
   kvLabel: { fontSize: 11, color: Palette.textMuted, fontWeight: '600', textTransform: 'uppercase' },
   kvValue: { fontSize: 14, color: Palette.textPrimary, fontWeight: '600', marginTop: 2 },
-  extBox: {
-    marginTop: Spacing.md,
-    padding: Spacing.md,
-    backgroundColor: Palette.primaryLight,
-    borderRadius: Radii.md,
-  },
+  extBox: { marginTop: Spacing.md, padding: Spacing.md, backgroundColor: Palette.primaryLight, borderRadius: Radii.md },
   extTitle: { fontSize: 13, fontWeight: '700', color: Palette.primary },
   extMeta: { fontSize: 12, color: Palette.textPrimary, marginTop: 2 },
-  readinessHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Spacing.md,
-  },
+  readinessHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.md },
   readinessLevel: { fontSize: 13, fontWeight: '600', color: Palette.textSecondary },
-  scoreCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  scoreCircle: { width: 64, height: 64, borderRadius: 32, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   scoreNumber: { fontSize: 20, fontWeight: '800' },
   scoreDenom: { fontSize: 10, color: Palette.textMuted },
   checklist: { gap: Spacing.md },
@@ -828,68 +788,26 @@ const styles = StyleSheet.create({
   healthRow: { paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: Palette.border },
   healthTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   healthScoreVal: { fontSize: 13, fontWeight: '700', color: Palette.primary },
-  sugBox: {
-    marginTop: Spacing.md,
-    padding: Spacing.md,
-    backgroundColor: Palette.primaryLight,
-    borderRadius: Radii.md,
-  },
+  sugBox: { marginTop: Spacing.md, padding: Spacing.md, backgroundColor: Palette.primaryLight, borderRadius: Radii.md },
   sugTitle: { fontSize: 12, fontWeight: '700', color: Palette.primary, marginBottom: 4 },
   sugText: { fontSize: 12, color: Palette.textPrimary, lineHeight: 18 },
-  disclaimerBox: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: Spacing.md,
-    padding: Spacing.md,
-    backgroundColor: Palette.surfaceMuted,
-    borderRadius: Radii.md,
-  },
+  disclaimerBox: { flexDirection: 'row', gap: 8, marginTop: Spacing.md, padding: Spacing.md, backgroundColor: Palette.surfaceMuted, borderRadius: Radii.md },
   disclaimerText: { flex: 1, fontSize: 11, color: Palette.textSecondary, lineHeight: 16 },
   costHeroRow: { flexDirection: 'row', gap: Spacing.md, marginVertical: Spacing.sm },
-  costHeroItem: {
-    flex: 1,
-    backgroundColor: Palette.surfaceMuted,
-    borderRadius: Radii.md,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: Palette.border,
-  },
+  costHeroItem: { flex: 1, backgroundColor: Palette.surfaceMuted, borderRadius: Radii.md, padding: Spacing.md, borderWidth: 1, borderColor: Palette.border },
   costHeroVal: { fontSize: 18, fontWeight: '800', color: Palette.primary, marginTop: 4 },
   qrRow: { flexDirection: 'row', gap: Spacing.md, alignItems: 'center', marginTop: Spacing.sm },
-  qrBox: {
-    padding: 8,
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radii.md,
-    borderWidth: 1,
-    borderColor: Palette.border,
-  },
+  qrBox: { padding: 8, backgroundColor: '#FFFFFF', borderRadius: Radii.md, borderWidth: 1, borderColor: Palette.border },
   qrInfo: { flex: 1 },
   qrTokenText: { fontSize: 12, fontWeight: '700', color: Palette.primary, marginBottom: 4 },
-  sectionTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Spacing.sm,
-  },
+  sectionTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
   timeline: { gap: Spacing.md, marginTop: Spacing.sm },
   timelineItem: { flexDirection: 'row', gap: Spacing.sm },
   timelineRail: { alignItems: 'center', width: 16 },
   timelineDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Palette.primary, marginTop: 4 },
   timelineLine: { flex: 1, width: 2, backgroundColor: Palette.border, marginTop: 4 },
-  timelineCard: {
-    flex: 1,
-    backgroundColor: Palette.surfaceMuted,
-    borderRadius: Radii.md,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: Palette.border,
-  },
-  timelineHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
+  timelineCard: { flex: 1, backgroundColor: Palette.surfaceMuted, borderRadius: Radii.md, padding: Spacing.md, borderWidth: 1, borderColor: Palette.border },
+  timelineHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   timelineDate: { fontSize: 12, fontWeight: '700', color: Palette.primary },
   timelineProblem: { fontSize: 14, fontWeight: '700', color: Palette.textPrimary, marginBottom: 3 },
   timelineCenter: { fontSize: 12, color: Palette.textSecondary },
@@ -898,14 +816,7 @@ const styles = StyleSheet.create({
   mutedText: { fontSize: 13, color: Palette.textMuted, lineHeight: 19 },
   noteInput: { marginVertical: Spacing.sm, backgroundColor: Palette.surface },
   outline: { borderRadius: Radii.md },
-  docRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
-  },
+  docRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.sm, borderTopWidth: 1, borderTopColor: Palette.border },
   docInfo: { flex: 1 },
   docTitle: { fontSize: 14, fontWeight: '600', color: Palette.textPrimary },
   docMeta: { fontSize: 12, color: Palette.textMuted },

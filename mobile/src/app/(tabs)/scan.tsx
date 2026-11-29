@@ -19,9 +19,8 @@ import {
   Checkbox,
   Chip,
   SegmentedButtons,
-  TextInput,
 } from 'react-native-paper';
-import { AppCard, ErrorBanner, FormContainer } from '../../components/ui/Common';
+import { AppCard, ErrorBanner, FormContainer, FormInput } from '../../components/ui/Common';
 import { DatePickerField } from '../../components/ui/DatePickerField';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -293,17 +292,12 @@ export default function InvoiceAndQrScannerScreen() {
             Open QR Camera Scanner
           </Button>
 
-          <Text style={[styles.fieldLabel, { marginTop: Spacing.xl }]}>
-            Or enter QR Token manually
-          </Text>
-          <TextInput
-            mode="outlined"
+          <Text style={[styles.fieldLabel, { marginTop: Spacing.xl }]}>Or enter QR Token manually</Text>
+          <FormInput
             label="QR Token (e.g. WW-...)"
             value={manualQrToken}
             onChangeText={setManualQrToken}
             autoCapitalize="none"
-            style={styles.input}
-            outlineStyle={styles.outline}
           />
           <Button
             mode="outlined"
@@ -437,118 +431,59 @@ export default function InvoiceAndQrScannerScreen() {
               </Pressable>
             ) : null}
 
-            <TextInput
-              mode="outlined"
-              label="Product Name *"
-              value={productName}
-              onChangeText={setProductName}
-              style={styles.input}
-              outlineStyle={styles.outline}
-            />
+            <FormInput label="Product Name *" value={productName} onChangeText={setProductName} />
 
             <View style={styles.twoCol}>
-              <TextInput
-                mode="outlined"
-                label="Brand *"
-                value={brand}
-                onChangeText={setBrand}
-                style={[styles.input, styles.half]}
-                outlineStyle={styles.outline}
-              />
-              <TextInput
-                mode="outlined"
-                label="Model Number"
-                value={modelNumber}
-                onChangeText={setModelNumber}
-                style={[styles.input, styles.half]}
-                outlineStyle={styles.outline}
-              />
+              <FormInput label="Brand *" value={brand} onChangeText={setBrand} half />
+              <FormInput label="Model Number" value={modelNumber} onChangeText={setModelNumber} half />
             </View>
 
             <Text style={styles.fieldLabel}>Category</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.catRow}
-            >
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
               {PRODUCT_CATEGORIES.map((cat) => (
-                <Chip
-                  key={cat}
-                  selected={category === cat}
-                  onPress={() => setCategory(cat)}
-                  style={styles.catChip}
-                >
+                <Chip key={cat} selected={category === cat} onPress={() => setCategory(cat)} style={styles.catChip}>
                   {cat}
                 </Chip>
               ))}
             </ScrollView>
 
             <View style={styles.twoCol}>
-              <TextInput
-                mode="outlined"
-                label="Invoice Number"
-                value={invoiceNumber}
-                onChangeText={setInvoiceNumber}
-                style={[styles.input, styles.half]}
-                outlineStyle={styles.outline}
-              />
-              <TextInput
-                mode="outlined"
+              <FormInput label="Invoice Number" value={invoiceNumber} onChangeText={setInvoiceNumber} half />
+              <FormInput
                 label={`Amount (${currency})`}
                 value={purchasePrice}
                 onChangeText={setPurchasePrice}
                 keyboardType="decimal-pad"
-                style={[styles.input, styles.half]}
-                outlineStyle={styles.outline}
+                half
               />
             </View>
 
-            <TextInput
-              mode="outlined"
-              label="Seller / Store Name"
-              value={sellerName}
-              onChangeText={setSellerName}
-              style={styles.input}
-              outlineStyle={styles.outline}
-            />
+            <FormInput label="Seller / Store Name" value={sellerName} onChangeText={setSellerName} />
 
             <View style={styles.twoCol}>
-              <TextInput
-                mode="outlined"
-                label="Serial Number"
-                value={serialNumber}
-                onChangeText={setSerialNumber}
-                style={[styles.input, styles.half]}
-                outlineStyle={styles.outline}
-              />
-              <TextInput
-                mode="outlined"
+              <FormInput label="Serial Number" value={serialNumber} onChangeText={setSerialNumber} half />
+              <FormInput
                 label="Standard Warranty (Mo) *"
                 value={warrantyMonths}
                 onChangeText={setWarrantyMonths}
                 keyboardType="number-pad"
-                style={[styles.input, styles.half]}
-                outlineStyle={styles.outline}
+                half
               />
             </View>
 
             <View style={styles.twoCol}>
-              <TextInput
-                mode="outlined"
+              <FormInput
                 label="Extended Warranty (Mo)"
                 value={extendedWarrantyMonths}
                 onChangeText={setExtendedWarrantyMonths}
                 keyboardType="number-pad"
-                style={[styles.input, styles.half]}
-                outlineStyle={styles.outline}
+                half
               />
-              <TextInput
-                mode="outlined"
+              <FormInput
                 label="Extended Provider"
                 value={extendedWarrantyProvider}
                 onChangeText={setExtendedWarrantyProvider}
-                style={[styles.input, styles.half]}
-                outlineStyle={styles.outline}
+                half
               />
             </View>
 
@@ -625,52 +560,21 @@ export default function InvoiceAndQrScannerScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Palette.background },
-  content: { padding: Spacing.lg, paddingBottom: Spacing.xxxl, gap: Spacing.md },
   heading: { fontSize: 19, fontWeight: '800', color: Palette.textPrimary },
   sub: { fontSize: 13, color: Palette.textSecondary, marginTop: 4, lineHeight: 19 },
   captureButtons: { flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.lg },
   flexBtn: { flex: 1, borderRadius: Radii.md },
-  previewWrap: {
-    marginTop: Spacing.md,
-    borderRadius: Radii.md,
-    overflow: 'hidden',
-    backgroundColor: Palette.surfaceMuted,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    height: 190,
-  },
+  previewWrap: { marginTop: Spacing.md, borderRadius: Radii.md, overflow: 'hidden', backgroundColor: Palette.surfaceMuted, borderWidth: 1, borderColor: Palette.border, height: 190 },
   previewImg: { width: '100%', height: '100%' },
-  ocrLoading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: Spacing.md,
-    padding: Spacing.md,
-    backgroundColor: Palette.primaryLight,
-    borderRadius: Radii.md,
-  },
+  ocrLoading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: Spacing.md, padding: Spacing.md, backgroundColor: Palette.primaryLight, borderRadius: Radii.md },
   ocrLoadingText: { color: Palette.primary, fontWeight: '600', fontSize: 13 },
-  noticeBox: {
-    flexDirection: 'row',
-    gap: 10,
-    backgroundColor: Palette.warningBg,
-    borderRadius: Radii.md,
-    padding: Spacing.md,
-  },
+  noticeBox: { flexDirection: 'row', gap: 10, backgroundColor: Palette.warningBg, borderRadius: Radii.md, padding: Spacing.md },
   noticeBody: { flex: 1 },
   noticeTitle: { fontSize: 13, fontWeight: '700', color: Palette.warning },
   noticeText: { fontSize: 12, color: Palette.textPrimary, marginTop: 2, lineHeight: 17 },
   detectedWarranty: { fontSize: 12, fontWeight: '700', color: Palette.success, marginTop: 4 },
   toggleRaw: { fontSize: 12, color: Palette.primaryAccent, fontWeight: '700', marginTop: 6 },
-  rawText: {
-    marginTop: 8,
-    padding: 8,
-    backgroundColor: Palette.surface,
-    borderRadius: Radii.sm,
-    fontSize: 11,
-    color: Palette.textSecondary,
-  },
+  rawText: { marginTop: 8, padding: 8, backgroundColor: Palette.surface, borderRadius: Radii.sm, fontSize: 11, color: Palette.textSecondary },
   fallbackBox: { backgroundColor: Palette.infoBg, borderRadius: Radii.md, padding: Spacing.md },
   fallbackText: { color: Palette.info, fontSize: 13, fontWeight: '500' },
   formTitle: { fontSize: 16, fontWeight: '700', color: Palette.textPrimary, marginBottom: Spacing.md },
@@ -678,64 +582,22 @@ const styles = StyleSheet.create({
   candidateLabel: { fontSize: 12, fontWeight: '600', color: Palette.textSecondary, marginBottom: 6 },
   candidateRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   candidateChip: { backgroundColor: Palette.primaryLight },
-  verifyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Palette.surfaceMuted,
-    borderRadius: Radii.md,
-    paddingRight: Spacing.md,
-    marginBottom: Spacing.md,
-    borderWidth: 1,
-    borderColor: Palette.border,
-  },
+  verifyRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: Palette.surfaceMuted, borderRadius: Radii.md, paddingRight: Spacing.md, marginBottom: Spacing.md, borderWidth: 1, borderColor: Palette.border },
   verifyLabel: { flex: 1, fontSize: 13, color: Palette.textPrimary, fontWeight: '500' },
-  input: { marginBottom: Spacing.md, backgroundColor: Palette.surface },
-  outline: { borderRadius: Radii.md },
   fieldLabel: { fontSize: 12, fontWeight: '600', color: Palette.textSecondary, marginBottom: 6 },
   catRow: { gap: 8, paddingBottom: Spacing.md },
   catChip: { backgroundColor: Palette.background },
   twoCol: { flexDirection: 'row', gap: Spacing.sm },
-  half: { flex: 1 },
-  calcBanner: {
-    backgroundColor: Palette.primaryLight,
-    borderRadius: Radii.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-  },
+  calcBanner: { backgroundColor: Palette.primaryLight, borderRadius: Radii.md, padding: Spacing.md, marginBottom: Spacing.md },
   calcText: { color: Palette.primary, fontSize: 13 },
   calcBold: { fontWeight: '800' },
   saveBtn: { borderRadius: Radii.md },
   saveContent: { height: 48 },
   cameraContainer: { flex: 1, backgroundColor: '#000' },
   cameraView: { flex: 1 },
-  cameraOverlay: {
-    position: 'absolute',
-    bottom: 36,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-  },
-  shutterOuter: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 4,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  cameraOverlay: { position: 'absolute', bottom: 64, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
+  shutterOuter: { width: 72, height: 72, borderRadius: 36, borderWidth: 4, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   shutterInner: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#FFFFFF' },
-  qrGuide: {
-    position: 'absolute',
-    top: 64,
-    left: 24,
-    right: 24,
-    alignItems: 'center',
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
-    padding: Spacing.md,
-    borderRadius: Radii.md,
-  },
+  qrGuide: { position: 'absolute', top: 64, left: 24, right: 24, alignItems: 'center', backgroundColor: 'rgba(15, 23, 42, 0.75)', padding: Spacing.md, borderRadius: Radii.md },
   qrGuideText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
 });
