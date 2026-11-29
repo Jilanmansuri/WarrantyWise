@@ -69,7 +69,13 @@ function getExpoHostApiUrl(): string | null {
   }
 }
 
-const envApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+function normalizePublicApiUrl(raw?: string): string | undefined {
+  const trimmed = raw?.trim().replace(/\/+$/, '');
+  if (!trimmed) return undefined;
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+}
+
+const envApiUrl = normalizePublicApiUrl(process.env.EXPO_PUBLIC_API_URL);
 const DEFAULT_API_URL =
   (envApiUrl?.startsWith('https://') ? envApiUrl : getExpoHostApiUrl()) ||
   envApiUrl ||
@@ -87,7 +93,17 @@ export function registerUnauthorizedHandler(cb: () => void) {
 
 export async function resolveApiBaseUrl(): Promise<string> {
   if (activeApiUrl) return activeApiUrl;
-  return (await getCustomApiUrl()) || (await getDiscoveredApiUrl()) || DEFAULT_API_URL;
+  const customUrl = await getCustomApiUrl();
+  if (customUrl) {
+    // Ignore stale local http:// override when production HTTPS env URL is configured
+    if (!envApiUrl?.startsWith('https://') || customUrl.startsWith('https://')) {
+      return customUrl;
+    }
+  }
+  if (envApiUrl?.startsWith('https://')) {
+    return envApiUrl;
+  }
+  return (await getDiscoveredApiUrl()) || DEFAULT_API_URL;
 }
 
 export async function applyCustomApiUrl(rawUrl: string): Promise<string> {
@@ -175,6 +191,26 @@ export async function discoverWorkingApiUrl(options?: {
         ? `http://${window.location.hostname}:${BACKEND_PORT}/api`
         : null;
 
+    const httpsCandidates = [customUrl, envApiUrl].filter(
+      (u): u is string => Boolean(u && u.startsWith('https://'))
+    );
+    if (httpsCandidates.length > 0 && !options?.forceSubnetScan) {
+      const httpsHit = await findFirstHealthy(Array.from(new Set(httpsCandidates)), 8000);
+      if (httpsHit) {
+        activeApiUrl = httpsHit;
+        await saveDiscoveredApiUrl(httpsHit);
+        if (customUrl && !customUrl.startsWith('https://')) {
+          await saveCustomApiUrl('');
+        }
+        return httpsHit;
+      }
+      // Keep configured HTTPS endpoint active even while free-tier server wakes up
+      if (envApiUrl?.startsWith('https://')) {
+        activeApiUrl = envApiUrl;
+        return envApiUrl;
+      }
+    }
+
     const candidates = Array.from(
       new Set(
         [
@@ -213,7 +249,7 @@ export async function discoverWorkingApiUrl(options?: {
   }
 }
 
-export const apiClient = createAxios({ baseURL: DEFAULT_API_URL, timeout: 15000 });
+export const apiClient = createAxios({ baseURL: DEFAULT_API_URL, timeout: 60000 });
 
 apiClient.interceptors.request.use(async (config) => {
   config.baseURL = await resolveApiBaseUrl();
@@ -232,7 +268,7 @@ apiClient.interceptors.response.use(
 
     if (!error.response && reqConfig && !reqConfig._retriedDiscovery) {
       const customUrl = await getCustomApiUrl();
-      if (!customUrl?.startsWith('https://')) {
+      if (!customUrl?.startsWith('https://') && !envApiUrl?.startsWith('https://')) {
         reqConfig._retriedDiscovery = true;
         const found = await discoverWorkingApiUrl({ forceSubnetScan: true });
         if (found) {
