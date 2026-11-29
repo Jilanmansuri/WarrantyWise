@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { MD3LightTheme, configureFonts } from 'react-native-paper';
+import { MD3DarkTheme, MD3LightTheme, configureFonts } from 'react-native-paper';
 
 export const Palette = {
   primary: '#0F295C', // Deep authoritative navy blue
@@ -21,6 +21,20 @@ export const Palette = {
   dangerBg: '#FEE2E2',
   info: '#1D4ED8',
   infoBg: '#DBEAFE',
+} as const;
+
+export const DarkPalette = {
+  primary: '#60A5FA',
+  primaryAccent: '#3B82F6',
+  primaryLight: '#1E293B',
+  primaryMuted: '#93C5FD',
+  background: '#0B1120',
+  surface: '#111827',
+  surfaceMuted: '#1F2937',
+  border: '#334155',
+  textPrimary: '#F8FAFC',
+  textSecondary: '#CBD5E1',
+  textMuted: '#94A3B8',
 } as const;
 
 export const Spacing = {
@@ -78,5 +92,27 @@ export const paperTheme = {
     onSurfaceVariant: Palette.textSecondary,
     outline: Palette.border,
     error: Palette.danger,
+  },
+};
+
+export const darkPaperTheme = {
+  ...MD3DarkTheme,
+  roundness: 12,
+  fonts: configureFonts({ config: {} }),
+  colors: {
+    ...MD3DarkTheme.colors,
+    primary: DarkPalette.primary,
+    onPrimary: '#0B1120',
+    primaryContainer: DarkPalette.primaryLight,
+    onPrimaryContainer: DarkPalette.textPrimary,
+    secondary: DarkPalette.primaryAccent,
+    onSecondary: '#FFFFFF',
+    background: DarkPalette.background,
+    surface: DarkPalette.surface,
+    surfaceVariant: DarkPalette.surfaceMuted,
+    onSurface: DarkPalette.textPrimary,
+    onSurfaceVariant: DarkPalette.textSecondary,
+    outline: DarkPalette.border,
+    error: '#F87171',
   },
 };

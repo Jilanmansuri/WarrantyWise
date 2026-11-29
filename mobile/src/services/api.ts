@@ -307,6 +307,7 @@ export interface ProductInput {
   disposalMethod?: string;
   familyMemberId?: string | null;
   sharedWithFamily?: boolean;
+  allowDuplicate?: boolean;
   version?: number;
   productImageDocumentId?: string;
   invoiceDocumentId?: string;
@@ -335,7 +336,7 @@ export const dashboardApi = {
 };
 
 export const productsApi = {
-  list: (params?: { search?: string; category?: string; status?: string; familyMemberId?: string; sort?: string }) =>
+  list: (params?: { search?: string; category?: string; status?: string; familyMemberId?: string; includeShared?: boolean; sort?: string }) =>
     get<Product[]>('/products', params),
   getById: (id: string) => get<Product>(`/products/${id}`),
   create: (p: ProductInput) => post<Product>('/products', p),
@@ -366,6 +367,15 @@ export const repairsApi = {
   remove: (id: string) => del(`/repairs/${id}`),
 };
 
+function appendFileToForm(form: FormData, field: string, file: FileUploadAsset) {
+  const part: { uri: string; name: string; type: string } = {
+    uri: file.uri,
+    name: file.name,
+    type: file.mimeType,
+  };
+  form.append(field, part as unknown as Blob);
+}
+
 export const documentsApi = {
   list: (params?: { productId?: string; type?: string; search?: string }) => get<DocumentRecord[]>('/documents', params),
   upload: async (params: {
@@ -378,7 +388,7 @@ export const documentsApi = {
     claimId?: string;
   }) => {
     const form = new FormData();
-    form.append('file', { uri: params.file.uri, name: params.file.name, type: params.file.mimeType } as unknown as Blob);
+    appendFileToForm(form, 'file', params.file);
     form.append('title', params.title);
     form.append('type', params.type);
     if (params.productId) form.append('productId', params.productId);
@@ -398,7 +408,7 @@ export const documentsApi = {
 export const ocrApi = {
   parseInvoiceImage: async (file: FileUploadAsset) => {
     const form = new FormData();
-    form.append('image', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
+    appendFileToForm(form, 'image', file);
     const res = await apiClient.post<{ data: OcrParseResult }>('/ocr/parse-invoice', form, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 60000,

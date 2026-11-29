@@ -1,7 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Image,
+  ImageStyle,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,6 +18,8 @@ import { Button, TextInput, TextInputProps } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect } from 'react-native-svg';
 import { useOffline } from '../../context/OfflineContext';
+import { resolveApiBaseUrl } from '../../services/api';
+import { getAuthToken } from '../../services/storage';
 import { CardShadow, Palette, Radii, Spacing } from '../../theme/tokens';
 import { CostAnalysisResult, RepairStatus, WarrantyStatus } from '../../types';
 import { formatCurrency } from '../../utils/dateUtils';
@@ -184,6 +188,61 @@ export function OfflineBanner() {
       </View>
       <Text style={[styles.offlineLink, { color: fg }]}>Details</Text>
     </Pressable>
+  );
+}
+
+export function AuthImage({
+  uri,
+  style,
+}: {
+  uri: string;
+  style: StyleProp<ImageStyle>;
+}) {
+  const [resolved, setResolved] = useState<{ uri: string; headers?: Record<string, string> } | null>(
+    null
+  );
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (!uri) {
+        if (active) setResolved(null);
+        return;
+      }
+      if (/^(https?:|file:|content:|data:)/i.test(uri)) {
+        if (active) setResolved({ uri });
+        return;
+      }
+      const [baseUrl, token] = await Promise.all([resolveApiBaseUrl(), getAuthToken()]);
+      const origin = baseUrl.replace(/\/api$/, '');
+      const fullUri = uri.startsWith('/') ? `${origin}${uri}` : `${origin}/${uri}`;
+      if (active) {
+        setResolved({
+          uri: fullUri,
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [uri]);
+
+  if (!resolved) return <View style={[style, { backgroundColor: Palette.surfaceMuted }]} />;
+  return <Image source={resolved} style={style} />;
+}
+
+export function LoadingSkeleton({ cards = 3 }: { cards?: number }) {
+  return (
+    <View style={{ gap: Spacing.md }}>
+      {Array.from({ length: cards }).map((_, idx) => (
+        <AppCard key={idx}>
+          <View style={[styles.skelBar, { width: '58%', height: 16 }]} />
+          <View style={[styles.skelBar, { width: '85%', height: 12, marginTop: 10 }]} />
+          <View style={[styles.skelBar, { width: '40%', height: 12, marginTop: 8 }]} />
+        </AppCard>
+      ))}
+    </View>
   );
 }
 
@@ -382,6 +441,7 @@ const styles = StyleSheet.create({
   formContent: { padding: Spacing.lg, paddingBottom: Spacing.xxxl },
   formInput: { marginBottom: Spacing.md, backgroundColor: Palette.surface },
   formOutline: { borderRadius: Radii.md },
+  skelBar: { borderRadius: Radii.sm, backgroundColor: Palette.border, opacity: 0.7 },
   chartBarWrap: { borderRadius: Radii.sm, overflow: 'hidden', backgroundColor: Palette.surfaceMuted, marginBottom: Spacing.md },
   chartEmpty: { height: 14, borderRadius: Radii.sm, backgroundColor: Palette.border, marginBottom: Spacing.md },
   chartLegendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
