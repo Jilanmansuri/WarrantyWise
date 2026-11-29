@@ -11,9 +11,11 @@ import { ActivityIndicator, Switch } from 'react-native-paper';
 import { AppCard, EmptyState, ErrorBanner, StatusBadge } from '../components/ui/Common';
 import { useAuth } from '../context/AuthContext';
 import {
+  amcApi,
   authApi,
   dashboardApi,
   extractErrorMessage,
+  maintenanceApi,
   productsApi,
 } from '../services/api';
 import {
@@ -79,8 +81,16 @@ export default function NotificationsScreen() {
     try {
       const updated = await authApi.updateNotificationPreferences({ [key]: value });
       updateNotificationPrefsLocal(updated);
-      const allProducts = await productsApi.list();
-      const count = await syncWarrantyNotifications(allProducts, updated);
+      const [allProducts, amcs, maintenances] = await Promise.all([
+        productsApi.list(),
+        amcApi.list(),
+        maintenanceApi.list(),
+      ]);
+      const count = await syncWarrantyNotifications(allProducts, updated, {
+        amcs,
+        maintenances,
+        force: true,
+      });
       setScheduledCount(count);
     } catch (err) {
       setPrefs(prefs);

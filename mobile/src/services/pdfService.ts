@@ -9,7 +9,11 @@ import { getAuthToken, getCachedDocumentUri, saveCachedDocumentUri } from './sto
 
 // --- Document Download & Share Helpers ---
 
-export async function downloadDocumentToDevice(doc: DocumentRecord): Promise<string> {
+export async function downloadDocumentToDevice(
+  doc: Pick<DocumentRecord, '_id' | 'fileName' | 'mimeType' | 'title' | 'url'> & {
+    storageProvider?: DocumentRecord['storageProvider'];
+  }
+): Promise<string> {
   const safeName = `${doc._id}-${doc.fileName.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
 
   if (Platform.OS === 'web') {
@@ -47,7 +51,11 @@ export async function downloadDocumentToDevice(doc: DocumentRecord): Promise<str
   }
 }
 
-export async function shareDocumentRecord(doc: DocumentRecord): Promise<void> {
+export async function shareDocumentRecord(
+  doc: Pick<DocumentRecord, '_id' | 'fileName' | 'mimeType' | 'title' | 'url'> & {
+    storageProvider?: DocumentRecord['storageProvider'];
+  }
+): Promise<void> {
   const localUri = await downloadDocumentToDevice(doc);
   if (Platform.OS === 'web') return;
   const available = await Sharing.isAvailableAsync();

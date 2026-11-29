@@ -1,9 +1,11 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance, SchedulableTriggerInputTypes } from 'expo-notifications';
 import { Platform } from 'react-native';
 import { AmcRecord, MaintenanceRecord, NotificationPreference, Product } from '../types';
 
 const CHANNEL_ID = 'warranty-reminders';
+const SYNC_HASH_KEY = 'ww_notification_sync_hash';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -74,14 +76,30 @@ export async function sendProductAddedNotification(
 export async function syncWarrantyNotifications(
   products: Product[],
   prefs: NotificationPreference | null,
-  extras?: { amcs?: AmcRecord[]; maintenances?: MaintenanceRecord[] }
+  extras?: { amcs?: AmcRecord[]; maintenances?: MaintenanceRecord[]; force?: boolean }
 ): Promise<number> {
   if (Platform.OS === 'web') return 0;
 
   try {
+    const signature = JSON.stringify({
+      prefs,
+      products: products.map((p) => [p.id, p.warrantyEndDate, p.extendedWarrantyEndDate, p.warrantyMetrics.warrantyStatus]),
+      amcs: (extras?.amcs || []).map((a) => [a._id, a.endDate, a.status]),
+      maintenances: (extras?.maintenances || []).map((m) => [m._id, m.nextServiceDate, m.status]),
+    });
+
+    if (!extras?.force) {
+      const prevHash = await AsyncStorage.getItem(SYNC_HASH_KEY);
+      if (prevHash === signature) {
+        const existing = await Notifications.getAllScheduledNotificationsAsync();
+        return existing.length;
+      }
+    }
+
     await Notifications.cancelAllScheduledNotificationsAsync();
 
     if (!prefs || !prefs.enabled) {
+      await AsyncStorage.setItem(SYNC_HASH_KEY, signature);
       return 0;
     }
 
@@ -178,6 +196,7 @@ export async function syncWarrantyNotifications(
       }
     }
 
+    await AsyncStorage.setItem(SYNC_HASH_KEY, signature);
     return scheduledCount;
   } catch {
     return 0;
@@ -197,7 +216,10 @@ export async function getScheduledNotificationCount(): Promise<number> {
 export async function clearAllScheduledNotifications(): Promise<void> {
   if (Platform.OS === 'web') return;
   try {
-    await Notifications.cancelAllScheduledNotificationsAsync();
+    await Promise.all([
+      Notifications.cancelAllScheduledNotificationsAsync(),
+      AsyncStorage.removeItem(SYNC_HASH_KEY),
+    ]);
   } catch {
     // Ignore on runtimes without notification module support
   }

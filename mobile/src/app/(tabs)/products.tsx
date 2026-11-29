@@ -3,7 +3,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   FlatList,
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -11,8 +10,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { ActivityIndicator, Chip, Searchbar } from 'react-native-paper';
-import { AppCard, EmptyState, ErrorBanner, StatusBadge, OfflineBanner } from '../../components/ui/Common';
+import { Chip, Searchbar } from 'react-native-paper';
+import { AppCard, AuthImage, EmptyState, ErrorBanner, LoadingSkeleton, OfflineBanner, StatusBadge } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
 import { extractErrorMessage, productsApi } from '../../services/api';
@@ -41,6 +40,7 @@ export default function ProductsScreen() {
   const [statusOverride, setStatusOverride] = useState<string | null>(null);
   const status = statusOverride ?? params.status ?? 'All';
   const setStatus = setStatusOverride;
+  const [includeShared, setIncludeShared] = useState(true);
   const [sort, setSort] = useState<string>('purchaseDate_desc');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -99,6 +99,7 @@ export default function ProductsScreen() {
           search: search.trim() || undefined,
           category: category !== 'All' ? category : undefined,
           status: status !== 'All' ? status : undefined,
+          includeShared: includeShared || undefined,
           sort,
         });
         setProducts(list);
@@ -119,7 +120,7 @@ export default function ProductsScreen() {
         setRefreshing(false);
       }
     },
-    [category, filterCachedProducts, isOnline, search, sort, status, userId]
+    [category, filterCachedProducts, includeShared, isOnline, search, sort, status, userId]
   );
 
   useFocusEffect(
@@ -209,6 +210,14 @@ export default function ProductsScreen() {
               </Text>
             </Pressable>
           ))}
+          <Pressable
+            onPress={() => setIncludeShared((p) => !p)}
+            style={[styles.sortPill, includeShared && styles.sortPillActive]}
+          >
+            <Text style={[styles.sortPillText, includeShared && styles.sortPillTextActive]}>
+              + Family Shared
+            </Text>
+          </Pressable>
         </ScrollView>
       </View>
 
@@ -219,8 +228,8 @@ export default function ProductsScreen() {
       ) : null}
 
       {loading && products.length === 0 ? (
-        <View style={styles.centerLoader}>
-          <ActivityIndicator size="large" color={Palette.primary} />
+        <View style={{ padding: Spacing.lg }}>
+          <LoadingSkeleton cards={3} />
         </View>
       ) : (
         <FlatList
@@ -256,7 +265,7 @@ export default function ProductsScreen() {
               <AppCard style={styles.productCard}>
                 <View style={styles.cardTop}>
                   {item.productImageUrl ? (
-                    <Image source={{ uri: item.productImageUrl }} style={styles.thumb} />
+                    <AuthImage uri={item.productImageUrl} style={styles.thumb} />
                   ) : (
                     <View style={styles.thumbPlaceholder}>
                       <MaterialCommunityIcons name="cube-outline" size={24} color={Palette.primary} />
