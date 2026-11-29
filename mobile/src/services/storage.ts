@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 const TOKEN_KEY = 'warrantywise_auth_token';
 const ONBOARDING_KEY = 'warrantywise_onboarding_done';
 const CUSTOM_API_URL_KEY = 'warrantywise_custom_api_url';
+const DISCOVERED_API_URL_KEY = 'warrantywise_discovered_api_url';
 
 // --- Secure Auth & Preferences ---
 
@@ -40,16 +41,49 @@ export async function isOnboardingCompleted(): Promise<boolean> {
   return val === '1';
 }
 
-export async function saveCustomApiUrl(url: string): Promise<void> {
-  if (!url.trim()) {
-    await AsyncStorage.removeItem(CUSTOM_API_URL_KEY);
-    return;
+export function normalizeApiUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (!parsed.port && /^\d{1,3}(\.\d{1,3}){3}$|^localhost$/i.test(parsed.hostname)) {
+      parsed.port = '5000';
+    }
+    if (!parsed.pathname || parsed.pathname === '/') {
+      parsed.pathname = '/api';
+    }
+    return parsed.toString().replace(/\/+$/, '');
+  } catch {
+    return withScheme;
   }
-  await AsyncStorage.setItem(CUSTOM_API_URL_KEY, url.trim().replace(/\/+$/, ''));
+}
+
+export async function saveCustomApiUrl(url: string): Promise<string> {
+  const normalized = normalizeApiUrl(url);
+  if (!normalized) {
+    await AsyncStorage.removeItem(CUSTOM_API_URL_KEY);
+    return '';
+  }
+  await AsyncStorage.setItem(CUSTOM_API_URL_KEY, normalized);
+  return normalized;
 }
 
 export async function getCustomApiUrl(): Promise<string | null> {
   return AsyncStorage.getItem(CUSTOM_API_URL_KEY);
+}
+
+export async function saveDiscoveredApiUrl(url: string): Promise<void> {
+  const normalized = normalizeApiUrl(url);
+  if (!normalized) {
+    await AsyncStorage.removeItem(DISCOVERED_API_URL_KEY);
+    return;
+  }
+  await AsyncStorage.setItem(DISCOVERED_API_URL_KEY, normalized);
+}
+
+export async function getDiscoveredApiUrl(): Promise<string | null> {
+  return AsyncStorage.getItem(DISCOVERED_API_URL_KEY);
 }
 
 // --- Offline Cache & Sync Queue ---

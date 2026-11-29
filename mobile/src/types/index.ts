@@ -9,55 +9,17 @@ export const PRODUCT_CATEGORIES = [
   'Other',
 ] as const;
 
-export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
-
-export const LIFECYCLE_STATUSES = [
-  'Active',
-  'Listed for Resale',
-  'Resold',
-  'Disposed',
-] as const;
-
-export type LifecycleStatus = (typeof LIFECYCLE_STATUSES)[number];
-
-export type WarrantyStatus = 'Active' | 'Expiring Soon' | 'Expired';
-export type RepairStatus = 'Pending' | 'In Progress' | 'Completed' | 'Cancelled';
-export type AmcStatus = 'Active' | 'Expiring Soon' | 'Expired' | 'Cancelled';
-export type MaintenanceStatus = 'Scheduled' | 'Completed' | 'Skipped';
-export type ClaimStatus =
-  | 'Not Started'
-  | 'Documents Pending'
-  | 'Submitted'
-  | 'Under Review'
-  | 'Approved'
-  | 'Rejected'
-  | 'Resolved';
-
-export type DocumentType =
-  | 'Purchase Invoice'
-  | 'Warranty Certificate'
-  | 'Repair Invoice'
-  | 'AMC Contract'
-  | 'Claim Document'
-  | 'Other';
-
-export const DOCUMENT_TYPES: DocumentType[] = [
+export const LIFECYCLE_STATUSES = ['Active', 'Listed for Resale', 'Resold', 'Disposed'] as const;
+export const DOCUMENT_TYPES = [
   'Purchase Invoice',
   'Warranty Certificate',
   'Repair Invoice',
   'AMC Contract',
   'Claim Document',
   'Other',
-];
-
-export const REPAIR_STATUSES: RepairStatus[] = [
-  'Pending',
-  'In Progress',
-  'Completed',
-  'Cancelled',
-];
-
-export const CLAIM_STATUSES: ClaimStatus[] = [
+] as const;
+export const REPAIR_STATUSES = ['Pending', 'In Progress', 'Completed', 'Cancelled'] as const;
+export const CLAIM_STATUSES = [
   'Not Started',
   'Documents Pending',
   'Submitted',
@@ -65,18 +27,27 @@ export const CLAIM_STATUSES: ClaimStatus[] = [
   'Approved',
   'Rejected',
   'Resolved',
-];
-
-export const FAMILY_RELATIONSHIPS = [
-  'Spouse',
-  'Partner',
-  'Child',
-  'Parent',
-  'Sibling',
-  'Other',
 ] as const;
+export const FAMILY_RELATIONSHIPS = ['Spouse', 'Partner', 'Child', 'Parent', 'Sibling', 'Other'] as const;
 
+export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
+export type LifecycleStatus = (typeof LIFECYCLE_STATUSES)[number];
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+export type RepairStatus = (typeof REPAIR_STATUSES)[number];
+export type ClaimStatus = (typeof CLAIM_STATUSES)[number];
 export type FamilyRelationship = (typeof FAMILY_RELATIONSHIPS)[number];
+export type WarrantyStatus = 'Active' | 'Expiring Soon' | 'Expired';
+export type AmcStatus = 'Active' | 'Expiring Soon' | 'Expired' | 'Cancelled';
+export type MaintenanceStatus = 'Scheduled' | 'Completed' | 'Skipped';
+
+export interface ProductRef {
+  _id: string;
+  productName: string;
+  brand: string;
+  modelNumber?: string;
+  serialNumber?: string;
+  category?: string;
+}
 
 export interface User {
   id: string;
@@ -87,7 +58,6 @@ export interface User {
   themePreference: 'light' | 'system';
   privacyHideAmounts: boolean;
   privacyBiometricLock: boolean;
-  createdAt?: string;
 }
 
 export interface NotificationPreference {
@@ -109,11 +79,7 @@ export interface WarrantyMetrics {
   elapsedDays: number;
   progressPercent: number;
   activeTier?: 'Standard' | 'Extended' | 'Expired';
-  standardMetrics?: {
-    warrantyStatus: WarrantyStatus;
-    remainingDays: number;
-    endDate: string;
-  };
+  standardMetrics?: { warrantyStatus: WarrantyStatus; remainingDays: number; endDate: string };
   extendedMetrics?: {
     warrantyStatus: WarrantyStatus;
     remainingDays: number;
@@ -122,19 +88,10 @@ export interface WarrantyMetrics {
   };
 }
 
-export interface ClaimChecklistItem {
-  key: string;
-  label: string;
-  passed: boolean;
-  weight: number;
-  earned: number;
-  recommendation?: string;
-}
-
 export interface ClaimReadinessReport {
   score: number;
   level: 'Ready' | 'Needs Attention' | 'Incomplete';
-  checklist: ClaimChecklistItem[];
+  checklist: { key: string; label: string; passed: boolean; weight: number; earned: number; recommendation?: string }[];
   missingItems: string[];
   recommendations: string[];
   disclaimer: string;
@@ -143,15 +100,7 @@ export interface ClaimReadinessReport {
 export interface RepairRecord {
   _id: string;
   userId: string;
-  productId:
-    | string
-    | {
-        _id: string;
-        productName: string;
-        brand: string;
-        modelNumber?: string;
-        category?: string;
-      };
+  productId: string | ProductRef;
   repairDate: string;
   problemDescription: string;
   repairCenter: string;
@@ -167,13 +116,7 @@ export interface RepairRecord {
 export interface DocumentRecord {
   _id: string;
   userId: string;
-  productId?:
-    | string
-    | {
-        _id: string;
-        productName: string;
-        brand: string;
-      };
+  productId?: string | ProductRef;
   repairId?: string;
   amcId?: string;
   claimId?: string;
@@ -192,15 +135,7 @@ export interface DocumentRecord {
 export interface AmcRecord {
   _id: string;
   userId: string;
-  productId:
-    | string
-    | {
-        _id: string;
-        productName: string;
-        brand: string;
-        modelNumber?: string;
-        category?: string;
-      };
+  productId: string | ProductRef;
   contractNumber?: string;
   providerName: string;
   providerPhone?: string;
@@ -212,41 +147,17 @@ export interface AmcRecord {
   scheduledVisitsCount: number;
   completedVisitsCount: number;
   nextVisitDate?: string;
-  contractDocumentId?:
-    | string
-    | {
-        _id: string;
-        title: string;
-        fileName: string;
-        url: string;
-        mimeType: string;
-      };
+  contractDocumentId?: string | Pick<DocumentRecord, '_id' | 'title' | 'fileName' | 'url' | 'mimeType'>;
   status: AmcStatus;
   remainingDays: number;
   notes?: string;
   createdAt: string;
 }
 
-export interface MaintenanceHistoryEntry {
-  _id?: string;
-  completedAt: string;
-  cost: number;
-  serviceProvider?: string;
-  notes?: string;
-}
-
 export interface MaintenanceRecord {
   _id: string;
   userId: string;
-  productId:
-    | string
-    | {
-        _id: string;
-        productName: string;
-        brand: string;
-        modelNumber?: string;
-        category?: string;
-      };
+  productId: string | ProductRef;
   title: string;
   serviceType: string;
   frequencyMonths: number;
@@ -256,7 +167,7 @@ export interface MaintenanceRecord {
   estimatedCost: number;
   status: MaintenanceStatus;
   notes?: string;
-  history: MaintenanceHistoryEntry[];
+  history: { _id?: string; completedAt: string; cost: number; serviceProvider?: string; notes?: string }[];
   version: number;
   daysUntilDue: number;
   isOverdue: boolean;
@@ -265,18 +176,7 @@ export interface MaintenanceRecord {
 export interface WarrantyClaimRecord {
   _id: string;
   userId: string;
-  productId:
-    | string
-    | {
-        _id: string;
-        productName: string;
-        brand: string;
-        modelNumber?: string;
-        serialNumber?: string;
-        warrantyStartDate?: string;
-        warrantyEndDate?: string;
-        extendedWarrantyEndDate?: string;
-      };
+  productId: string | ProductRef;
   claimReferenceNumber?: string;
   manufacturerOrCenter: string;
   contactPhone?: string;
@@ -285,26 +185,11 @@ export interface WarrantyClaimRecord {
   status: ClaimStatus;
   submittedAt?: string;
   resolvedAt?: string;
-  checklist: {
-    key: string;
-    label: string;
-    required: boolean;
-    completed: boolean;
-  }[];
+  checklist: { key: string; label: string; required: boolean; completed: boolean }[];
   supportingDocumentIds: DocumentRecord[];
   notes?: string;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface LifecycleTimelineItem {
-  id: string;
-  eventType: string;
-  title: string;
-  description: string;
-  date: string;
-  amount?: number;
-  badge?: string;
 }
 
 export interface CostAnalysisResult {
@@ -320,27 +205,25 @@ export interface CostAnalysisResult {
   averageYearlyOwnershipCost: number;
   resaleRecoveryAmount: number;
   netOwnershipCost: number;
-  breakdown: {
-    key: string;
-    label: string;
-    amount: number;
-    percent: number;
-    color: string;
-  }[];
+  breakdown: { key: string; label: string; amount: number; percent: number; color: string }[];
 }
 
 export interface ProductHealthReport {
   score: number;
   grade: 'Excellent' | 'Good' | 'Fair' | 'Needs Attention';
-  breakdown: {
-    key: string;
-    label: string;
-    score: number;
-    maxScore: number;
-    summary: string;
-  }[];
+  breakdown: { key: string; label: string; score: number; maxScore: number; summary: string }[];
   suggestions: string[];
   disclaimer: string;
+}
+
+export interface LifecycleTimelineItem {
+  id: string;
+  eventType: string;
+  title: string;
+  description: string;
+  date: string;
+  amount?: number;
+  badge?: string;
 }
 
 export interface ResaleSummary {
@@ -373,16 +256,10 @@ export interface FamilyMemberRecord {
   name: string;
   relationship: FamilyRelationship;
   email?: string;
-  linkedUserId?: string;
-  permissions: {
-    canViewWarranties: boolean;
-    canViewDocuments: boolean;
-    canReceiveReminders: boolean;
-  };
+  permissions: { canViewWarranties: boolean; canViewDocuments: boolean; canReceiveReminders: boolean };
   notes?: string;
   productCount?: number;
   activeWarranties?: number;
-  expiringSoon?: number;
   products?: {
     id: string;
     productName: string;
@@ -442,13 +319,7 @@ export interface QrProductIdentity {
   warrantyStatus: WarrantyStatus;
   remainingDays: number;
   warrantyEndDate: string;
-  repairs: {
-    _id: string;
-    repairDate: string;
-    problemDescription: string;
-    repairCenter: string;
-    repairStatus: RepairStatus;
-  }[];
+  repairs: { _id: string; repairDate: string; problemDescription: string; repairCenter: string; repairStatus: RepairStatus }[];
 }
 
 export interface Product {
@@ -481,9 +352,7 @@ export interface Product {
   resalePrice?: number;
   resaleDate?: string;
   resaleBuyerName?: string;
-  disposalDate?: string;
   disposalMethod?: string;
-  disposalNotes?: string;
   familyMemberId?: string;
   sharedWithFamily?: boolean;
   qrToken?: string;
@@ -524,35 +393,16 @@ export interface DashboardData {
   recentlyAddedProducts: Product[];
   upcomingExpiries: Product[];
   recentlyRepairedProducts: RepairRecord[];
-  upcomingEvents?: {
-    id: string;
-    date: string;
-    type: string;
-    title: string;
-    productId: string;
-  }[];
+  upcomingEvents?: { id: string; date: string; type: string; title: string; productId: string }[];
   recentProductActivity?: {
     _id: string;
     eventType: string;
     title: string;
-    description?: string;
     eventDate: string;
     productId?: { _id: string; productName: string; brand: string };
   }[];
-  warrantyAlerts?: {
-    id: string;
-    productId: string;
-    title: string;
-    message: string;
-    severity: 'high' | 'medium';
-  }[];
-  maintenanceAlerts?: {
-    id: string;
-    productId: string;
-    title: string;
-    message: string;
-    severity: 'high' | 'medium';
-  }[];
+  warrantyAlerts?: { id: string; productId: string; title: string; message: string; severity: 'high' | 'medium' }[];
+  maintenanceAlerts?: { id: string; productId: string; title: string; message: string; severity: 'high' | 'medium' }[];
 }
 
 export interface OcrParseResult {

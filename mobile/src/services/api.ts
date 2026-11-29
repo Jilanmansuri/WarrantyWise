@@ -1,4 +1,12 @@
-import { AxiosError, create as createAxios, isAxiosError } from 'axios';
+import NetInfo from '@react-native-community/netinfo';
+import {
+  AxiosError,
+  InternalAxiosRequestConfig,
+  create as createAxios,
+  isAxiosError,
+} from 'axios';
+import Constants from 'expo-constants';
+import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 import {
   AmcRecord,
@@ -21,45 +29,226 @@ import {
   User,
   WarrantyClaimRecord,
 } from '../types';
-import { getAuthToken, getCustomApiUrl } from './storage';
+import {
+  getAuthToken,
+  getCustomApiUrl,
+  getDiscoveredApiUrl,
+  saveCustomApiUrl,
+  saveDiscoveredApiUrl,
+} from './storage';
 
+const BACKEND_PORT = '5000';
+
+function extractLanApiFromUri(rawUri?: string | null): string | null {
+  if (!rawUri) return null;
+  const cleaned = rawUri.replace(/^[a-zA-Z+.-]+:\/\//, '').split('/')[0];
+  const host = cleaned.split(':')[0]?.trim();
+  if (
+    !host ||
+    host === '127.0.0.1' ||
+    host === 'localhost' ||
+    host.endsWith('.exp.direct') ||
+    host.endsWith('.expo.dev')
+  ) {
+    return null;
+  }
+  return `http://${host}:${BACKEND_PORT}/api`;
+}
+
+function getExpoHostApiUrl(): string | null {
+  const fromConfig =
+    extractLanApiFromUri(Constants.expoConfig?.hostUri) ||
+    extractLanApiFromUri(
+      (Constants as unknown as { expoGoConfig?: { debuggerHost?: string } }).expoGoConfig?.debuggerHost
+    );
+  if (fromConfig) return fromConfig;
+  try {
+    return extractLanApiFromUri(Linking.createURL(''));
+  } catch {
+    return null;
+  }
+}
+
+const envApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 const DEFAULT_API_URL =
-  process.env.EXPO_PUBLIC_API_URL ||
-  (Platform.OS === 'android' ? 'http://10.0.2.2:5000/api' : 'http://localhost:5000/api');
+  (envApiUrl?.startsWith('https://') ? envApiUrl : getExpoHostApiUrl()) ||
+  envApiUrl ||
+  (Platform.OS === 'android'
+    ? `http://10.0.2.2:${BACKEND_PORT}/api`
+    : `http://localhost:${BACKEND_PORT}/api`);
 
-let onUnauthorizedCallback: (() => void) | null = null;
+let activeApiUrl: string | null = null;
+let discoveryPromise: Promise<string | null> | null = null;
 
+let onUnauthorized: (() => void) | null = null;
 export function registerUnauthorizedHandler(cb: () => void) {
-  onUnauthorizedCallback = cb;
+  onUnauthorized = cb;
 }
 
 export async function resolveApiBaseUrl(): Promise<string> {
-  const custom = await getCustomApiUrl();
-  return custom || DEFAULT_API_URL;
+  if (activeApiUrl) return activeApiUrl;
+  return (await getCustomApiUrl()) || (await getDiscoveredApiUrl()) || DEFAULT_API_URL;
 }
 
-export const apiClient = createAxios({
-  baseURL: DEFAULT_API_URL,
-  timeout: 25000,
-});
+export async function applyCustomApiUrl(rawUrl: string): Promise<string> {
+  const saved = await saveCustomApiUrl(rawUrl);
+  activeApiUrl = saved || null;
+  if (!saved) {
+    return (await discoverWorkingApiUrl()) || DEFAULT_API_URL;
+  }
+  return saved;
+}
+
+async function probeServerHealth(baseUrl: string, timeoutMs = 1100): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${baseUrl}/health`, {
+      method: 'GET',
+      signal: controller.signal,
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { success?: boolean; service?: string };
+    return Boolean(data?.success && data?.service === 'warrantywise-api');
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function findFirstHealthy(candidates: string[], timeoutMs: number): Promise<string | null> {
+  if (candidates.length === 0) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let remaining = candidates.length;
+    let settled = false;
+    for (const candidate of candidates) {
+      void probeServerHealth(candidate, timeoutMs).then((ok) => {
+        remaining -= 1;
+        if (ok && !settled) {
+          settled = true;
+          resolve(candidate);
+        } else if (remaining === 0 && !settled) {
+          resolve(null);
+        }
+      });
+    }
+  });
+}
+
+async function scanWifiSubnetForServer(): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  const net = await NetInfo.fetch();
+  if (net.type !== 'wifi') return null;
+  const localIp = (net.details as { ipAddress?: string | null } | null)?.ipAddress;
+  if (!localIp || !/^\d{1,3}(\.\d{1,3}){3}$/.test(localIp)) return null;
+
+  const parts = localIp.split('.');
+  const subnet = `${parts[0]}.${parts[1]}.${parts[2]}`;
+  const selfOctet = Number(parts[3]);
+  const octets: number[] = [1];
+  for (let i = 2; i <= 254; i += 1) {
+    if (i !== selfOctet) octets.push(i);
+  }
+
+  for (let i = 0; i < octets.length; i += 32) {
+    const batch = octets.slice(i, i + 32).map((o) => `http://${subnet}.${o}:${BACKEND_PORT}/api`);
+    const hit = await findFirstHealthy(batch, 550);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+export async function discoverWorkingApiUrl(options?: {
+  forceSubnetScan?: boolean;
+}): Promise<string | null> {
+  if (discoveryPromise) return discoveryPromise;
+
+  discoveryPromise = (async () => {
+    const [customUrl, savedDiscovered] = await Promise.all([
+      getCustomApiUrl(),
+      getDiscoveredApiUrl(),
+    ]);
+
+    const webHostUrl =
+      Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname
+        ? `http://${window.location.hostname}:${BACKEND_PORT}/api`
+        : null;
+
+    const candidates = Array.from(
+      new Set(
+        [
+          customUrl,
+          savedDiscovered,
+          getExpoHostApiUrl(),
+          envApiUrl,
+          webHostUrl,
+          `http://127.0.0.1:${BACKEND_PORT}/api`,
+          `http://localhost:${BACKEND_PORT}/api`,
+          Platform.OS === 'android' ? `http://10.0.2.2:${BACKEND_PORT}/api` : null,
+          Platform.OS === 'android' ? `http://10.0.3.2:${BACKEND_PORT}/api` : null,
+        ].filter((u): u is string => Boolean(u))
+      )
+    );
+
+    const fastHit = await findFirstHealthy(candidates, 1200);
+    const found =
+      fastHit || (options?.forceSubnetScan ? await scanWifiSubnetForServer() : null);
+
+    if (found) {
+      activeApiUrl = found;
+      await saveDiscoveredApiUrl(found);
+      // Clear stale local-IP manual override if another LAN/emulator host is now active
+      if (customUrl && customUrl !== found && !customUrl.startsWith('https://')) {
+        await saveCustomApiUrl('');
+      }
+    }
+    return found;
+  })();
+
+  try {
+    return await discoveryPromise;
+  } finally {
+    discoveryPromise = null;
+  }
+}
+
+export const apiClient = createAxios({ baseURL: DEFAULT_API_URL, timeout: 15000 });
 
 apiClient.interceptors.request.use(async (config) => {
   config.baseURL = await resolveApiBaseUrl();
   const token = await getAuthToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
 apiClient.interceptors.response.use(
-  (response) => response,
-  (error: AxiosError<{ error?: { message?: string } }>) => {
-    if (error.response?.status === 401 && onUnauthorizedCallback) {
-      const url = error.config?.url || '';
-      if (!url.includes('/auth/login') && !url.includes('/auth/register')) {
-        onUnauthorizedCallback();
+  (r) => r,
+  async (error: AxiosError) => {
+    const reqConfig = error.config as
+      | (InternalAxiosRequestConfig & { _retriedDiscovery?: boolean })
+      | undefined;
+    const url = reqConfig?.url || '';
+
+    if (!error.response && reqConfig && !reqConfig._retriedDiscovery) {
+      const customUrl = await getCustomApiUrl();
+      if (!customUrl?.startsWith('https://')) {
+        reqConfig._retriedDiscovery = true;
+        const found = await discoverWorkingApiUrl({ forceSubnetScan: true });
+        if (found) {
+          reqConfig.baseURL = found;
+          return apiClient.request(reqConfig);
+        }
       }
+    }
+
+    if (
+      error.response?.status === 401 &&
+      onUnauthorized &&
+      !url.includes('/auth/login') &&
+      !url.includes('/auth/register')
+    ) {
+      onUnauthorized();
     }
     return Promise.reject(error);
   }
@@ -67,77 +256,28 @@ apiClient.interceptors.response.use(
 
 export function extractErrorMessage(err: unknown): string {
   if (isAxiosError(err)) {
-    const serverMsg = (err.response?.data as { error?: { message?: string } } | undefined)?.error
-      ?.message;
-    if (serverMsg) return serverMsg;
-    if (err.code === 'ECONNABORTED') return 'Request timed out. Please check your server connection.';
-    if (!err.response) {
-      return 'Unable to reach the WarrantyWise server. Check your network or API URL in Settings.';
-    }
+    const msg = (err.response?.data as { error?: { message?: string } } | undefined)?.error?.message;
+    if (msg) return msg;
+    if (err.code === 'ECONNABORTED') return 'Request timed out. Check your server connection.';
+    if (!err.response) return 'Unable to reach WarrantyWise server. Check network or API URL in Profile.';
     return `Request failed (${err.response.status}).`;
   }
-  if (err instanceof Error) return err.message;
-  return 'An unexpected error occurred.';
+  return err instanceof Error ? err.message : 'An unexpected error occurred.';
 }
 
-export interface AuthResponse {
-  token: string;
-  user: User;
-  notificationPreferences: NotificationPreference;
+const get = <T>(url: string, params?: Record<string, unknown>) =>
+  apiClient.get<{ data: T }>(url, { params }).then((r) => r.data.data);
+const post = <T>(url: string, body?: unknown) =>
+  apiClient.post<{ data: T }>(url, body).then((r) => r.data.data);
+const put = <T>(url: string, body?: unknown) =>
+  apiClient.put<{ data: T }>(url, body).then((r) => r.data.data);
+const del = (url: string) => apiClient.delete(url).then(() => undefined);
+
+export interface FileUploadAsset {
+  uri: string;
+  name: string;
+  mimeType: string;
 }
-
-export const authApi = {
-  async register(payload: { name: string; email: string; password: string; phone?: string }) {
-    const res = await apiClient.post<{ data: AuthResponse }>('/auth/register', payload);
-    return res.data.data;
-  },
-  async login(payload: { email: string; password: string }) {
-    const res = await apiClient.post<{ data: AuthResponse }>('/auth/login', payload);
-    return res.data.data;
-  },
-  async getMe() {
-    const res = await apiClient.get<{
-      data: { user: User; notificationPreferences: NotificationPreference };
-    }>('/auth/me');
-    return res.data.data;
-  },
-  async updateProfile(payload: Partial<User>) {
-    const res = await apiClient.put<{ data: { user: User } }>('/auth/me', payload);
-    return res.data.data.user;
-  },
-  async forgotPassword(email: string) {
-    const res = await apiClient.post<{ data: { message: string; devResetCode?: string } }>(
-      '/auth/forgot-password',
-      { email }
-    );
-    return res.data.data;
-  },
-  async resetPassword(payload: { email: string; code: string; newPassword: string }) {
-    const res = await apiClient.post<{ data: { message: string } }>('/auth/reset-password', payload);
-    return res.data.data;
-  },
-  async getNotificationPreferences() {
-    const res = await apiClient.get<{ data: NotificationPreference }>('/auth/notifications');
-    return res.data.data;
-  },
-  async updateNotificationPreferences(payload: Partial<NotificationPreference>) {
-    const res = await apiClient.put<{ data: NotificationPreference }>('/auth/notifications', payload);
-    return res.data.data;
-  },
-};
-
-export const dashboardApi = {
-  async getStats() {
-    const res = await apiClient.get<{ data: DashboardData }>('/dashboard/stats');
-    return res.data.data;
-  },
-  async getUpcomingExpiries(days = 30) {
-    const res = await apiClient.get<{ data: Product[] }>('/dashboard/upcoming-expiries', {
-      params: { days },
-    });
-    return res.data.data;
-  },
-};
 
 export interface ProductInput {
   productName: string;
@@ -156,9 +296,6 @@ export interface ProductInput {
   extendedWarrantyProvider?: string;
   extendedWarrantyMonths?: number;
   extendedWarrantyCost?: number;
-  extendedWarrantyStartDate?: string;
-  extendedWarrantyEndDate?: string;
-  extendedWarrantyNotes?: string;
   warrantyTransferable?: boolean;
   transferredToName?: string;
   transferredToEmail?: string;
@@ -167,121 +304,71 @@ export interface ProductInput {
   resalePrice?: number;
   resaleDate?: string;
   resaleBuyerName?: string;
-  disposalDate?: string;
   disposalMethod?: string;
-  disposalNotes?: string;
   familyMemberId?: string | null;
   sharedWithFamily?: boolean;
-  clientMutationId?: string;
   version?: number;
-  productImageUrl?: string;
   productImageDocumentId?: string;
   invoiceDocumentId?: string;
   additionalNotes?: string;
 }
 
-export const productsApi = {
-  async list(params?: {
-    search?: string;
-    category?: string;
-    status?: string;
-    familyMemberId?: string;
-    sort?: string;
-  }) {
-    const res = await apiClient.get<{ data: Product[] }>('/products', { params });
-    return res.data.data;
-  },
-  async getById(id: string) {
-    const res = await apiClient.get<{ data: Product }>(`/products/${id}`);
-    return res.data.data;
-  },
-  async create(payload: ProductInput) {
-    const res = await apiClient.post<{ data: Product }>('/products', payload);
-    return res.data.data;
-  },
-  async update(id: string, payload: Partial<ProductInput>) {
-    const res = await apiClient.put<{ data: Product }>(`/products/${id}`, payload);
-    return res.data.data;
-  },
-  async remove(id: string) {
-    await apiClient.delete(`/products/${id}`);
-  },
-  async getLifecycle(id: string) {
-    const res = await apiClient.get<{ data: LifecycleTimelineItem[] }>(`/products/${id}/lifecycle`);
-    return res.data.data;
-  },
-  async getCostAnalysis(id: string) {
-    const res = await apiClient.get<{ data: CostAnalysisResult }>(`/products/${id}/cost-analysis`);
-    return res.data.data;
-  },
-  async getHealthScore(id: string) {
-    const res = await apiClient.get<{ data: ProductHealthReport }>(`/products/${id}/health-score`);
-    return res.data.data;
-  },
-  async getResaleSummary(id: string) {
-    const res = await apiClient.get<{ data: ResaleSummary }>(`/products/${id}/resale-summary`);
-    return res.data.data;
-  },
-  async regenerateQr(id: string) {
-    const res = await apiClient.post<{ data: { qrToken: string; qrGeneratedAt: string } }>(
-      `/products/${id}/qr/regenerate`
-    );
-    return res.data.data;
-  },
-  async lookupByQr(qrToken: string) {
-    const res = await apiClient.get<{ data: QrProductIdentity }>(
-      `/products/qr/${encodeURIComponent(qrToken)}`
-    );
-    return res.data.data;
-  },
+export const authApi = {
+  register: (p: { name: string; email: string; password: string; phone?: string }) =>
+    post<{ token: string; user: User; notificationPreferences: NotificationPreference }>('/auth/register', p),
+  login: (p: { email: string; password: string }) =>
+    post<{ token: string; user: User; notificationPreferences: NotificationPreference }>('/auth/login', p),
+  getMe: () => get<{ user: User; notificationPreferences: NotificationPreference }>('/auth/me'),
+  updateProfile: (p: Partial<User>) => put<{ user: User }>('/auth/me', p).then((d) => d.user),
+  forgotPassword: (email: string) =>
+    post<{ message: string; devResetCode?: string }>('/auth/forgot-password', { email }),
+  resetPassword: (p: { email: string; code: string; newPassword: string }) =>
+    post<{ message: string }>('/auth/reset-password', p),
+  getNotificationPreferences: () => get<NotificationPreference>('/auth/notifications'),
+  updateNotificationPreferences: (p: Partial<NotificationPreference>) =>
+    put<NotificationPreference>('/auth/notifications', p),
 };
 
-export interface RepairInput {
-  productId: string;
-  repairDate: string;
-  problemDescription: string;
-  repairCenter: string;
-  repairCost?: number;
-  repairStatus: string;
-  repairInvoiceDocumentId?: string;
-  repairInvoiceUrl?: string;
-  additionalNotes?: string;
-}
+export const dashboardApi = {
+  getStats: () => get<DashboardData>('/dashboard/stats'),
+  getUpcomingExpiries: (days = 30) => get<Product[]>('/dashboard/upcoming-expiries', { days }),
+};
+
+export const productsApi = {
+  list: (params?: { search?: string; category?: string; status?: string; familyMemberId?: string; sort?: string }) =>
+    get<Product[]>('/products', params),
+  getById: (id: string) => get<Product>(`/products/${id}`),
+  create: (p: ProductInput) => post<Product>('/products', p),
+  update: (id: string, p: Partial<ProductInput>) => put<Product>(`/products/${id}`, p),
+  remove: (id: string) => del(`/products/${id}`),
+  getLifecycle: (id: string) => get<LifecycleTimelineItem[]>(`/products/${id}/lifecycle`),
+  getCostAnalysis: (id: string) => get<CostAnalysisResult>(`/products/${id}/cost-analysis`),
+  getHealthScore: (id: string) => get<ProductHealthReport>(`/products/${id}/health-score`),
+  getResaleSummary: (id: string) => get<ResaleSummary>(`/products/${id}/resale-summary`),
+  regenerateQr: (id: string) => post<{ qrToken: string; qrGeneratedAt: string }>(`/products/${id}/qr/regenerate`),
+  lookupByQr: (qrToken: string) => get<QrProductIdentity>(`/products/qr/${encodeURIComponent(qrToken)}`),
+};
 
 export const repairsApi = {
-  async listAll() {
-    const res = await apiClient.get<{ data: RepairRecord[] }>('/repairs');
-    return res.data.data;
-  },
-  async listByProduct(productId: string) {
-    const res = await apiClient.get<{ data: RepairRecord[] }>(`/repairs/${productId}`);
-    return res.data.data;
-  },
-  async create(payload: RepairInput) {
-    const res = await apiClient.post<{ data: RepairRecord }>('/repairs', payload);
-    return res.data.data;
-  },
-  async update(id: string, payload: Partial<Omit<RepairInput, 'productId'>>) {
-    const res = await apiClient.put<{ data: RepairRecord }>(`/repairs/${id}`, payload);
-    return res.data.data;
-  },
-  async remove(id: string) {
-    await apiClient.delete(`/repairs/${id}`);
-  },
+  listAll: () => get<RepairRecord[]>('/repairs'),
+  listByProduct: (productId: string) => get<RepairRecord[]>(`/repairs/${productId}`),
+  create: (p: {
+    productId: string;
+    repairDate: string;
+    problemDescription: string;
+    repairCenter: string;
+    repairCost?: number;
+    repairStatus: string;
+    repairInvoiceDocumentId?: string;
+    additionalNotes?: string;
+  }) => post<RepairRecord>('/repairs', p),
+  update: (id: string, p: Record<string, unknown>) => put<RepairRecord>(`/repairs/${id}`, p),
+  remove: (id: string) => del(`/repairs/${id}`),
 };
 
-export interface FileUploadAsset {
-  uri: string;
-  name: string;
-  mimeType: string;
-}
-
 export const documentsApi = {
-  async list(params?: { productId?: string; type?: string; search?: string }) {
-    const res = await apiClient.get<{ data: DocumentRecord[] }>('/documents', { params });
-    return res.data.data;
-  },
-  async upload(params: {
+  list: (params?: { productId?: string; type?: string; search?: string }) => get<DocumentRecord[]>('/documents', params),
+  upload: async (params: {
     file: FileUploadAsset;
     title: string;
     type: DocumentType;
@@ -289,242 +376,84 @@ export const documentsApi = {
     repairId?: string;
     amcId?: string;
     claimId?: string;
-  }) {
+  }) => {
     const form = new FormData();
-    form.append('file', {
-      uri: params.file.uri,
-      name: params.file.name,
-      type: params.file.mimeType,
-    } as unknown as Blob);
+    form.append('file', { uri: params.file.uri, name: params.file.name, type: params.file.mimeType } as unknown as Blob);
     form.append('title', params.title);
     form.append('type', params.type);
     if (params.productId) form.append('productId', params.productId);
     if (params.repairId) form.append('repairId', params.repairId);
     if (params.amcId) form.append('amcId', params.amcId);
     if (params.claimId) form.append('claimId', params.claimId);
-
     const res = await apiClient.post<{ data: DocumentRecord }>('/documents', form, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 45000,
     });
     return res.data.data;
   },
-  async remove(id: string) {
-    await apiClient.delete(`/documents/${id}`);
-  },
-  async getDownloadUrl(id: string) {
-    const base = await resolveApiBaseUrl();
-    return `${base}/documents/${id}/download`;
-  },
+  remove: (id: string) => del(`/documents/${id}`),
+  getDownloadUrl: async (id: string) => `${await resolveApiBaseUrl()}/documents/${id}/download`,
 };
 
 export const ocrApi = {
-  async parseInvoiceImage(file: FileUploadAsset) {
+  parseInvoiceImage: async (file: FileUploadAsset) => {
     const form = new FormData();
-    form.append('image', {
-      uri: file.uri,
-      name: file.name,
-      type: file.mimeType,
-    } as unknown as Blob);
-
+    form.append('image', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
     const res = await apiClient.post<{ data: OcrParseResult }>('/ocr/parse-invoice', form, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 60000,
     });
     return res.data.data;
   },
-  async parseRawText(rawText: string) {
-    const res = await apiClient.post<{ data: OcrParseResult }>('/ocr/parse-invoice', { rawText });
-    return res.data.data;
-  },
 };
-
-export interface AmcInput {
-  productId: string;
-  contractNumber?: string;
-  providerName: string;
-  providerPhone?: string;
-  providerEmail?: string;
-  startDate: string;
-  endDate: string;
-  cost?: number;
-  visitFrequencyMonths?: number;
-  scheduledVisitsCount?: number;
-  completedVisitsCount?: number;
-  nextVisitDate?: string;
-  contractDocumentId?: string;
-  notes?: string;
-  statusOverride?: 'Active' | 'Cancelled';
-}
 
 export const amcApi = {
-  async list(params?: { productId?: string; status?: string }) {
-    const res = await apiClient.get<{ data: AmcRecord[] }>('/amc', { params });
-    return res.data.data;
-  },
-  async create(payload: AmcInput) {
-    const res = await apiClient.post<{ data: AmcRecord }>('/amc', payload);
-    return res.data.data;
-  },
-  async update(id: string, payload: Partial<Omit<AmcInput, 'productId'>>) {
-    const res = await apiClient.put<{ data: AmcRecord }>(`/amc/${id}`, payload);
-    return res.data.data;
-  },
-  async logVisit(id: string) {
-    const res = await apiClient.post<{ data: AmcRecord }>(`/amc/${id}/visit`);
-    return res.data.data;
-  },
-  async remove(id: string) {
-    await apiClient.delete(`/amc/${id}`);
-  },
+  list: (params?: { productId?: string; status?: string }) => get<AmcRecord[]>('/amc', params),
+  create: (p: Record<string, unknown>) => post<AmcRecord>('/amc', p),
+  update: (id: string, p: Record<string, unknown>) => put<AmcRecord>(`/amc/${id}`, p),
+  logVisit: (id: string) => post<AmcRecord>(`/amc/${id}/visit`),
+  remove: (id: string) => del(`/amc/${id}`),
 };
-
-export interface MaintenanceInput {
-  productId: string;
-  title: string;
-  serviceType?: string;
-  frequencyMonths?: number;
-  lastServiceDate?: string;
-  nextServiceDate: string;
-  serviceProvider?: string;
-  estimatedCost?: number;
-  notes?: string;
-  status?: string;
-  version?: number;
-  clientMutationId?: string;
-}
 
 export const maintenanceApi = {
-  async list(params?: { productId?: string; status?: string }) {
-    const res = await apiClient.get<{ data: MaintenanceRecord[] }>('/maintenance', { params });
-    return res.data.data;
-  },
-  async create(payload: MaintenanceInput) {
-    const res = await apiClient.post<{ data: MaintenanceRecord }>('/maintenance', payload);
-    return res.data.data;
-  },
-  async update(id: string, payload: Partial<Omit<MaintenanceInput, 'productId'>>) {
-    const res = await apiClient.put<{ data: MaintenanceRecord }>(`/maintenance/${id}`, payload);
-    return res.data.data;
-  },
-  async complete(
-    id: string,
-    payload: {
-      completedAt?: string;
-      cost?: number;
-      serviceProvider?: string;
-      notes?: string;
-      clientMutationId?: string;
-    }
-  ) {
-    const res = await apiClient.post<{ data: MaintenanceRecord }>(
-      `/maintenance/${id}/complete`,
-      payload
-    );
-    return res.data.data;
-  },
-  async remove(id: string) {
-    await apiClient.delete(`/maintenance/${id}`);
-  },
+  list: (params?: { productId?: string; status?: string }) => get<MaintenanceRecord[]>('/maintenance', params),
+  create: (p: Record<string, unknown>) => post<MaintenanceRecord>('/maintenance', p),
+  update: (id: string, p: Record<string, unknown>) => put<MaintenanceRecord>(`/maintenance/${id}`, p),
+  complete: (id: string, p: Record<string, unknown>) => post<MaintenanceRecord>(`/maintenance/${id}/complete`, p),
+  remove: (id: string) => del(`/maintenance/${id}`),
 };
 
-export interface ClaimInput {
-  productId: string;
-  claimReferenceNumber?: string;
-  manufacturerOrCenter: string;
-  contactPhone?: string;
-  contactEmail?: string;
-  issueSummary: string;
-  status?: string;
-  supportingDocumentIds?: string[];
-  checklist?: { key: string; label: string; required: boolean; completed: boolean }[];
-  notes?: string;
-}
-
 export const claimsApi = {
-  async list(params?: { productId?: string; status?: string }) {
-    const res = await apiClient.get<{ data: WarrantyClaimRecord[]; disclaimer: string }>('/claims', {
-      params,
-    });
-    return res.data;
-  },
-  async prepare(productId: string) {
-    const res = await apiClient.get<{
-      data: {
-        productId: string;
-        productName: string;
-        brand: string;
-        warrantyMetrics: Product['warrantyMetrics'];
-        requiredDocuments: string[];
-        checklist: WarrantyClaimRecord['checklist'];
-        disclaimer: string;
-      };
-    }>(`/claims/prepare/${productId}`);
-    return res.data.data;
-  },
-  async create(payload: ClaimInput) {
-    const res = await apiClient.post<{ data: WarrantyClaimRecord; disclaimer: string }>(
-      '/claims',
-      payload
-    );
-    return res.data;
-  },
-  async update(id: string, payload: Partial<Omit<ClaimInput, 'productId'>>) {
-    const res = await apiClient.put<{ data: WarrantyClaimRecord; disclaimer: string }>(
-      `/claims/${id}`,
-      payload
-    );
-    return res.data;
-  },
-  async remove(id: string) {
-    await apiClient.delete(`/claims/${id}`);
-  },
+  list: (params?: { productId?: string; status?: string }) =>
+    apiClient.get<{ data: WarrantyClaimRecord[]; disclaimer: string }>('/claims', { params }).then((r) => r.data),
+  prepare: (productId: string) =>
+    get<{
+      productId: string;
+      warrantyMetrics: Product['warrantyMetrics'];
+      requiredDocuments: string[];
+      checklist: WarrantyClaimRecord['checklist'];
+      disclaimer: string;
+    }>(`/claims/prepare/${productId}`),
+  create: (p: Record<string, unknown>) =>
+    apiClient.post<{ data: WarrantyClaimRecord; disclaimer: string }>('/claims', p).then((r) => r.data),
+  update: (id: string, p: Record<string, unknown>) =>
+    apiClient.put<{ data: WarrantyClaimRecord; disclaimer: string }>(`/claims/${id}`, p).then((r) => r.data),
+  remove: (id: string) => del(`/claims/${id}`),
 };
 
 export const familyApi = {
-  async getDashboard() {
-    const res = await apiClient.get<{ data: FamilyDashboardData }>('/family');
-    return res.data.data;
-  },
-  async addMember(payload: {
+  getDashboard: () => get<FamilyDashboardData>('/family'),
+  addMember: (p: {
     name: string;
     relationship: string;
     email?: string;
     permissions?: FamilyMemberRecord['permissions'];
-    notes?: string;
-  }) {
-    const res = await apiClient.post<{ data: FamilyMemberRecord }>('/family/members', payload);
-    return res.data.data;
-  },
-  async updateMember(
-    id: string,
-    payload: Partial<{
-      name: string;
-      relationship: string;
-      email: string;
-      permissions: FamilyMemberRecord['permissions'];
-      notes: string;
-    }>
-  ) {
-    const res = await apiClient.put<{ data: FamilyMemberRecord }>(`/family/members/${id}`, payload);
-    return res.data.data;
-  },
-  async removeMember(id: string) {
-    await apiClient.delete(`/family/members/${id}`);
-  },
-  async assignProduct(payload: {
-    productId: string;
-    familyMemberId?: string | null;
-    sharedWithFamily?: boolean;
-  }) {
-    const res = await apiClient.post('/family/assign', payload);
-    return res.data.data;
-  },
+  }) => post<FamilyMemberRecord>('/family/members', p),
+  removeMember: (id: string) => del(`/family/members/${id}`),
+  assignProduct: (p: { productId: string; familyMemberId?: string | null; sharedWithFamily?: boolean }) =>
+    post('/family/assign', p),
 };
 
 export const calendarApi = {
-  async getEvents(params?: { from?: string; to?: string }) {
-    const res = await apiClient.get<{ data: CalendarEventItem[] }>('/calendar', { params });
-    return res.data.data;
-  },
+  getEvents: (params?: { from?: string; to?: string }) => get<CalendarEventItem[]>('/calendar', params),
 };
