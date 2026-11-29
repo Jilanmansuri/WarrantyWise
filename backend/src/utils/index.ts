@@ -1,5 +1,16 @@
 import jwt, { SignOptions } from 'jsonwebtoken';
+import os from 'os';
 import { env } from '../config/env';
+
+export function getLanIpv4Addresses(): string[] {
+  const ips: string[] = [];
+  for (const entries of Object.values(os.networkInterfaces())) {
+    for (const info of entries || []) {
+      if (info.family === 'IPv4' && !info.internal) ips.push(info.address);
+    }
+  }
+  return ips;
+}
 
 export class AppError extends Error {
   public readonly statusCode: number;
