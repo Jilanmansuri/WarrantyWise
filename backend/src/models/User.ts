@@ -9,8 +9,10 @@ export interface IUser extends MongooseDocument {
   themePreference: 'light' | 'system';
   privacyHideAmounts: boolean;
   privacyBiometricLock: boolean;
+  tokenVersion: number;
   resetCodeHash?: string;
   resetCodeExpiresAt?: Date;
+  resetAttempts: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -59,12 +61,21 @@ const userSchema = new Schema<IUser>(
       type: Boolean,
       default: false,
     },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
     resetCodeHash: {
       type: String,
       select: false,
     },
     resetCodeExpiresAt: {
       type: Date,
+      select: false,
+    },
+    resetAttempts: {
+      type: Number,
+      default: 0,
       select: false,
     },
   },

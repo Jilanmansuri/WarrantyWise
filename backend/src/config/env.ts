@@ -17,6 +17,7 @@ export interface EnvConfig {
   cloudinaryFolder: string;
   ocrSpaceApiKey: string;
   localUploadDir: string;
+  corsOrigins: string[];
 }
 
 const nodeEnv = process.env.NODE_ENV || 'development';
@@ -56,4 +57,8 @@ export const env: EnvConfig = {
   cloudinaryFolder: process.env.CLOUDINARY_FOLDER || 'warrantywise',
   ocrSpaceApiKey: process.env.OCR_SPACE_API_KEY || '',
   localUploadDir: path.resolve(process.cwd(), 'uploads'),
+  corsOrigins: (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
 };

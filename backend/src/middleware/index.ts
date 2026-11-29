@@ -28,9 +28,12 @@ export async function requireAuth(
     }
 
     const payload = verifyAuthToken(token);
-    const user = await User.findById(payload.userId).select('_id email');
+    const user = await User.findById(payload.userId).select('_id email tokenVersion');
     if (!user) {
       throw new AppError('User account no longer exists.', 401, 'UNAUTHORIZED');
+    }
+    if (payload.tv !== undefined && (user.tokenVersion || 0) !== payload.tv) {
+      throw new AppError('Session has been invalidated. Please sign in again.', 401, 'TOKEN_REVOKED');
     }
 
     req.userId = user._id.toString();
@@ -72,6 +75,55 @@ export const uploadMiddleware = multer({
     }
   },
 });
+
+export function createRateLimiter(options: {
+  windowMs: number;
+  max: number;
+  keyPrefix: string;
+}) {
+  const buckets = new Map<string, { count: number; resetAt: number }>();
+
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (env.nodeEnv === 'test' && process.env.ENABLE_TEST_RATE_LIMIT !== '1') {
+      next();
+      return;
+    }
+
+    const now = Date.now();
+    if (buckets.size > 5000) {
+      for (const [k, entry] of buckets) {
+        if (entry.resetAt <= now) buckets.delete(k);
+      }
+    }
+
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const key = `${options.keyPrefix}:${ip}`;
+    const existing = buckets.get(key);
+    const entry =
+      existing && existing.resetAt > now ? existing : { count: 0, resetAt: now + options.windowMs };
+
+    entry.count += 1;
+    buckets.set(key, entry);
+
+    const remaining = Math.max(0, options.max - entry.count);
+    res.setHeader('RateLimit-Limit', String(options.max));
+    res.setHeader('RateLimit-Remaining', String(remaining));
+
+    if (entry.count > options.max) {
+      const retryAfterSec = Math.ceil((entry.resetAt - now) / 1000);
+      res.setHeader('Retry-After', String(retryAfterSec));
+      next(
+        new AppError(
+          `Too many requests. Please try again in ${retryAfterSec} seconds.`,
+          429,
+          'RATE_LIMITED'
+        )
+      );
+      return;
+    }
+    next();
+  };
+}
 
 export function validateBody<T>(schema: ZodSchema<T>) {
   return (req: Request, _res: Response, next: NextFunction): void => {

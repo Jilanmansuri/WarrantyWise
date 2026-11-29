@@ -105,7 +105,11 @@ export async function register(
       { $set: { linkedUserId: user._id } }
     );
 
-    const token = signAuthToken({ userId: user._id.toString(), email: user.email });
+    const token = signAuthToken({
+      userId: user._id.toString(),
+      email: user.email,
+      tv: user.tokenVersion || 0,
+    });
 
     res.status(201).json({
       success: true,
@@ -148,7 +152,11 @@ export async function login(
       { $set: { linkedUserId: user._id } }
     );
 
-    const token = signAuthToken({ userId: user._id.toString(), email: user.email });
+    const token = signAuthToken({
+      userId: user._id.toString(),
+      email: user.email,
+      tv: user.tokenVersion || 0,
+    });
 
     res.json({
       success: true,
@@ -243,6 +251,7 @@ export async function forgotPassword(
 
     user.resetCodeHash = codeHash;
     user.resetCodeExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    user.resetAttempts = 0;
     await user.save();
 
     res.json({
@@ -264,7 +273,9 @@ export async function resetPassword(
 ): Promise<void> {
   try {
     const { email, code, newPassword } = req.body as z.infer<typeof resetPasswordSchema>;
-    const user = await User.findOne({ email }).select('+resetCodeHash +resetCodeExpiresAt');
+    const user = await User.findOne({ email }).select(
+      '+resetCodeHash +resetCodeExpiresAt +resetAttempts'
+    );
 
     if (!user || !user.resetCodeHash || !user.resetCodeExpiresAt) {
       throw new AppError('Invalid or expired reset code.', 400, 'INVALID_RESET_CODE');
@@ -276,12 +287,26 @@ export async function resetPassword(
 
     const submittedHash = crypto.createHash('sha256').update(code).digest('hex');
     if (submittedHash !== user.resetCodeHash) {
+      user.resetAttempts = (user.resetAttempts || 0) + 1;
+      if (user.resetAttempts >= 5) {
+        user.resetCodeHash = undefined;
+        user.resetCodeExpiresAt = undefined;
+        await user.save();
+        throw new AppError(
+          'Too many invalid reset attempts. Request a new reset code.',
+          429,
+          'RESET_CODE_LOCKED'
+        );
+      }
+      await user.save();
       throw new AppError('Invalid or expired reset code.', 400, 'INVALID_RESET_CODE');
     }
 
     user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     user.resetCodeHash = undefined;
     user.resetCodeExpiresAt = undefined;
+    user.resetAttempts = 0;
     await user.save();
 
     res.json({
