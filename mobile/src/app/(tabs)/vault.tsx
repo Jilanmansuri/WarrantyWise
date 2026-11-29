@@ -15,7 +15,13 @@ import {
   View,
 } from 'react-native';
 import { ActivityIndicator, Button, Chip, Searchbar, TextInput } from 'react-native-paper';
-import { AppCard, EmptyState, ErrorBanner, OfflineBanner } from '../../components/ui/Common';
+import {
+  AppCard,
+  EmptyState,
+  ErrorBanner,
+  LoadingSkeleton,
+  OfflineBanner,
+} from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
 import {
@@ -26,7 +32,7 @@ import {
 } from '../../services/api';
 import { downloadDocumentToDevice, shareDocumentRecord } from '../../services/pdfService';
 import { loadCachedSlice, saveCachedSlice } from '../../services/storage';
-import { Palette, Radii, Spacing } from '../../theme/tokens';
+import { CardShadow, Palette, Radii, Spacing } from '../../theme/tokens';
 import { DOCUMENT_TYPES, DocumentRecord, DocumentType, Product } from '../../types';
 import { formatFileSize, formatReadableDate } from '../../utils/dateUtils';
 
@@ -229,17 +235,20 @@ export default function DocumentVaultScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterRow}
         >
-          {['All', ...DOCUMENT_TYPES].map((t) => (
-            <Chip
-              key={t}
-              selected={filterType === t}
-              onPress={() => setFilterType(t)}
-              style={[styles.chip, filterType === t && styles.chipSelected]}
-              textStyle={[styles.chipText, filterType === t && styles.chipTextSelected]}
-            >
-              {t}
-            </Chip>
-          ))}
+          {['All', ...DOCUMENT_TYPES].map((t) => {
+            const active = filterType === t;
+            return (
+              <Pressable
+                key={t}
+                onPress={() => setFilterType(t)}
+                style={[styles.filterPill, active && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
+                  {t}
+                </Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
       </View>
 
@@ -250,8 +259,8 @@ export default function DocumentVaultScreen() {
       ) : null}
 
       {loading && documents.length === 0 ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={Palette.primary} />
+        <View style={{ padding: Spacing.lg }}>
+          <LoadingSkeleton cards={3} />
         </View>
       ) : (
         <FlatList
@@ -265,6 +274,27 @@ export default function DocumentVaultScreen() {
               tintColor={Palette.primary}
             />
           }
+          ListHeaderComponent={
+            documents.length > 0 ? (
+              <View style={styles.vaultBanner}>
+                <View style={styles.vaultBannerLeft}>
+                  <View style={styles.vaultBannerIcon}>
+                    <MaterialCommunityIcons name="shield-lock-outline" size={20} color="#FFFFFF" />
+                  </View>
+                  <View>
+                    <Text style={styles.vaultBannerTitle}>Encrypted Vault</Text>
+                    <Text style={styles.vaultBannerSub}>
+                      {documents.length} {documents.length === 1 ? 'document' : 'documents'} stored
+                    </Text>
+                  </View>
+                </View>
+                <Pressable onPress={handlePickDocument} style={styles.vaultUploadPill}>
+                  <MaterialCommunityIcons name="upload" size={14} color={Palette.primary} />
+                  <Text style={styles.vaultUploadPillText}>Upload</Text>
+                </Pressable>
+              </View>
+            ) : undefined
+          }
           ListEmptyComponent={
             <EmptyState
               icon="folder-lock-outline"
@@ -277,14 +307,20 @@ export default function DocumentVaultScreen() {
           renderItem={({ item }) => {
             const productObj =
               typeof item.productId === 'object' && item.productId ? item.productId : null;
+            const isPdf = item.mimeType.includes('pdf');
             return (
               <AppCard style={styles.docCard}>
                 <View style={styles.docHeader}>
-                  <View style={styles.docIconBox}>
+                  <View
+                    style={[
+                      styles.docIconBox,
+                      { backgroundColor: isPdf ? Palette.dangerBg : Palette.infoBg },
+                    ]}
+                  >
                     <MaterialCommunityIcons
-                      name={item.mimeType.includes('pdf') ? 'file-pdf-box' : 'file-image-outline'}
+                      name={isPdf ? 'file-pdf-box' : 'file-image-outline'}
                       size={26}
-                      color={Palette.primary}
+                      color={isPdf ? Palette.danger : Palette.info}
                     />
                   </View>
                   <View style={styles.docInfo}>
@@ -296,46 +332,32 @@ export default function DocumentVaultScreen() {
                       {formatReadableDate(item.createdAt)}
                     </Text>
                     {productObj ? (
-                      <Text style={styles.linkedProd}>
-                        Product: {productObj.brand} {productObj.productName}
+                      <Text style={styles.linkedProd} numberOfLines={1}>
+                        {productObj.brand} {productObj.productName}
                       </Text>
                     ) : null}
                   </View>
                 </View>
 
                 <View style={styles.docActions}>
-                  <Button
-                    mode="text"
-                    compact
-                    icon="eye-outline"
-                    onPress={() => void handlePreview(item)}
-                  >
-                    Preview
-                  </Button>
-                  <Button
-                    mode="text"
-                    compact
-                    icon="download-outline"
-                    onPress={() => void handleDownload(item)}
-                  >
-                    Download
-                  </Button>
-                  <Button
-                    mode="text"
-                    compact
-                    icon="share-variant-outline"
-                    onPress={() => void handleShare(item)}
-                  >
-                    Share
-                  </Button>
-                  <Button
-                    mode="text"
-                    compact
-                    textColor={Palette.danger}
+                  <Pressable onPress={() => void handlePreview(item)} style={styles.docPillBtn}>
+                    <MaterialCommunityIcons name="eye-outline" size={15} color={Palette.primary} />
+                    <Text style={styles.docPillText}>Preview</Text>
+                  </Pressable>
+                  <Pressable onPress={() => void handleDownload(item)} style={styles.docPillBtn}>
+                    <MaterialCommunityIcons name="download-outline" size={15} color={Palette.primary} />
+                    <Text style={styles.docPillText}>Save</Text>
+                  </Pressable>
+                  <Pressable onPress={() => void handleShare(item)} style={styles.docPillBtn}>
+                    <MaterialCommunityIcons name="share-variant-outline" size={15} color={Palette.primary} />
+                    <Text style={styles.docPillText}>Share</Text>
+                  </Pressable>
+                  <Pressable
                     onPress={() => handleDelete(item)}
+                    style={[styles.docPillBtn, styles.docPillDanger]}
                   >
-                    Delete
-                  </Button>
+                    <MaterialCommunityIcons name="delete-outline" size={15} color={Palette.danger} />
+                  </Pressable>
                 </View>
               </AppCard>
             );
@@ -465,6 +487,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: Palette.border,
+    ...CardShadow,
   },
   searchRow: {
     flexDirection: 'row',
@@ -473,7 +496,14 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     marginBottom: Spacing.sm,
   },
-  searchBar: { flex: 1, backgroundColor: Palette.background, borderRadius: Radii.md, height: 46 },
+  searchBar: {
+    flex: 1,
+    backgroundColor: Palette.background,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    height: 46,
+  },
   searchInput: { fontSize: 14, minHeight: 0 },
   uploadBtn: {
     width: 46,
@@ -484,35 +514,94 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   filterRow: { paddingHorizontal: Spacing.lg, gap: 8, paddingVertical: 4 },
+  filterPill: {
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    borderRadius: Radii.pill,
+    backgroundColor: Palette.background,
+    borderWidth: 1,
+    borderColor: Palette.border,
+  },
+  filterPillActive: {
+    backgroundColor: Palette.primary,
+    borderColor: Palette.primary,
+  },
+  filterPillText: { fontSize: 12, fontWeight: '700', color: Palette.textSecondary },
+  filterPillTextActive: { color: '#FFFFFF' },
   chip: { backgroundColor: Palette.background, borderRadius: Radii.pill },
-  chipSelected: { backgroundColor: Palette.primaryLight },
-  chipText: { fontSize: 12, color: Palette.textSecondary },
-  chipTextSelected: { color: Palette.primary, fontWeight: '700' },
   errPad: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   listContent: { padding: Spacing.lg, paddingBottom: Spacing.xxxl },
+  vaultBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Palette.primary,
+    borderRadius: Radii.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    ...CardShadow,
+  },
+  vaultBannerLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  vaultBannerIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: Radii.md,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vaultBannerTitle: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
+  vaultBannerSub: { fontSize: 12, color: '#DBEAFE' },
+  vaultUploadPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radii.pill,
+  },
+  vaultUploadPillText: { fontSize: 12, fontWeight: '800', color: Palette.primary },
   docCard: { marginBottom: Spacing.md },
   docHeader: { flexDirection: 'row', gap: Spacing.md, alignItems: 'center' },
   docIconBox: {
-    width: 46,
-    height: 46,
+    width: 48,
+    height: 48,
     borderRadius: Radii.md,
-    backgroundColor: Palette.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   docInfo: { flex: 1 },
-  docTitle: { fontSize: 15, fontWeight: '700', color: Palette.textPrimary },
+  docTitle: { fontSize: 15, fontWeight: '800', color: Palette.textPrimary },
   docMeta: { fontSize: 12, color: Palette.textSecondary, marginTop: 2 },
   linkedProd: { fontSize: 12, color: Palette.primaryAccent, fontWeight: '600', marginTop: 2 },
   docActions: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: Spacing.sm,
+    gap: Spacing.xs,
+    marginTop: Spacing.md,
     paddingTop: Spacing.sm,
     borderTopWidth: 1,
     borderTopColor: Palette.border,
   },
+  docPillBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 7,
+    borderRadius: Radii.sm,
+    backgroundColor: Palette.surfaceMuted,
+    borderWidth: 1,
+    borderColor: Palette.border,
+  },
+  docPillDanger: {
+    flex: 0,
+    paddingHorizontal: 10,
+    backgroundColor: Palette.dangerBg,
+    borderColor: `${Palette.danger}22`,
+  },
+  docPillText: { fontSize: 12, fontWeight: '700', color: Palette.primary },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.55)',

@@ -1,8 +1,17 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
-import { View, Text, Pressable, RefreshControl, ScrollView, StyleSheet } from 'react-native';
-import { AppCard, EmptyState, ErrorBanner, LoadingSkeleton, OfflineBanner, StatCard, StatusBadge } from '../../components/ui/Common';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  AppCard,
+  EmptyState,
+  ErrorBanner,
+  LoadingSkeleton,
+  OfflineBanner,
+  SectionHeader,
+  StatCard,
+  StatusBadge,
+} from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
 import {
@@ -19,9 +28,26 @@ import {
   saveCachedSlice,
   setLastSyncedTimestamp,
 } from '../../services/storage';
-import { CardShadow, Palette, Radii, Spacing } from '../../theme/tokens';
+import { CardShadow, HeroShadow, Palette, Radii, Spacing } from '../../theme/tokens';
 import { DashboardData } from '../../types';
 import { formatCurrency, formatReadableDate } from '../../utils/dateUtils';
+
+const QUICK_ACTIONS: readonly {
+  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  label: string;
+  route: string;
+  color: string;
+  bg: string;
+}[] = [
+  { icon: 'plus-circle-outline', label: 'Add Asset', route: '/products/form', color: Palette.primary, bg: Palette.primaryLight },
+  { icon: 'line-scan', label: 'Scan / QR', route: '/(tabs)/scan', color: '#1D4ED8', bg: '#DBEAFE' },
+  { icon: 'calendar-month-outline', label: 'Calendar', route: '/calendar', color: '#0F766E', bg: '#CCFBF1' },
+  { icon: 'file-certificate-outline', label: 'AMC Plans', route: '/amc', color: '#047857', bg: '#D1FAE5' },
+  { icon: 'tools', label: 'Service', route: '/maintenance', color: '#B45309', bg: '#FEF3C7' },
+  { icon: 'clipboard-check-outline', label: 'Claims', route: '/claims', color: '#6D28D9', bg: '#EDE9FE' },
+  { icon: 'account-group-outline', label: 'Family', route: '/family', color: '#BE185D', bg: '#FCE7F3' },
+  { icon: 'wrench-outline', label: 'Log Repair', route: '/repairs/form', color: '#B91C1C', bg: '#FEE2E2' },
+];
 
 export default function DashboardScreen() {
   const router = useRouter();
@@ -116,11 +142,26 @@ export default function DashboardScreen() {
   const maintenanceAlerts = data?.maintenanceAlerts || [];
   const upcomingEvents = data?.upcomingEvents || [];
   const recentActivity = data?.recentProductActivity || [];
+  const alertCount = warrantyAlerts.length + maintenanceAlerts.length;
+
+  const coveredCount = stats.activeWarranties + stats.expiringSoon;
+  const coveragePct =
+    stats.totalProducts > 0 ? Math.round((coveredCount / stats.totalProducts) * 100) : 0;
+
+  const totalSpend =
+    (stats.totalRepairExpenses || 0) +
+    (stats.totalMaintenanceExpenses || 0) +
+    (stats.totalAmcExpenses || 0);
+  const maxCategoryValue = Math.max(
+    1,
+    ...(data?.categoryDistribution || []).map((c) => c.totalValue || c.count || 0)
+  );
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -133,23 +174,23 @@ export default function DashboardScreen() {
 
       <View style={styles.greetingRow}>
         <View style={styles.greetingTextWrap}>
-          <Text style={styles.greetingSub}>Hello, {user?.name?.split(' ')[0] || 'there'}</Text>
-          <Text style={styles.greetingTitle}>Product Lifecycle Hub</Text>
+          <Text style={styles.greetingSub}>Welcome back, {user?.name?.split(' ')[0] || 'there'}</Text>
+          <Text style={styles.greetingTitle}>Coverage &amp; Asset Hub</Text>
         </View>
         <View style={styles.headerActions}>
           <Pressable
             onPress={() => router.push('/calendar')}
-            style={styles.bellButton}
+            style={({ pressed }) => [styles.iconActionBtn, pressed && styles.pressed]}
             accessibilityLabel="Warranty and Service Calendar"
           >
-            <MaterialCommunityIcons name="calendar-month-outline" size={22} color={Palette.primary} />
+            <MaterialCommunityIcons name="calendar-month-outline" size={21} color={Palette.primary} />
           </Pressable>
           <Pressable
             onPress={() => router.push('/notifications')}
-            style={styles.bellButton}
+            style={({ pressed }) => [styles.iconActionBtn, pressed && styles.pressed]}
             accessibilityLabel="Notifications and reminder settings"
           >
-            <MaterialCommunityIcons name="bell-outline" size={22} color={Palette.primary} />
+            <MaterialCommunityIcons name="bell-outline" size={21} color={Palette.primary} />
             {stats.expiringSoon + maintenanceAlerts.length > 0 ? (
               <View style={styles.bellDot} />
             ) : null}
@@ -163,42 +204,86 @@ export default function DashboardScreen() {
         <LoadingSkeleton cards={4} />
       ) : (
         <>
-          {/* Enhanced Statistics Grid */}
+          {/* Executive Navy Coverage Hero Card */}
+          <View style={styles.heroCard}>
+            <View style={styles.heroDecorCircleLg} />
+            <View style={styles.heroDecorCircleSm} />
+
+            <View style={styles.heroTopRow}>
+              <View>
+                <Text style={styles.heroEyebrow}>PORTFOLIO COVERAGE</Text>
+                <View style={styles.heroHeadlineRow}>
+                  <Text style={styles.heroValue}>{stats.totalProducts}</Text>
+                  <Text style={styles.heroUnit}>
+                    {stats.totalProducts === 1 ? 'Tracked Asset' : 'Tracked Assets'}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.heroPctBadge}>
+                <MaterialCommunityIcons name="shield-check" size={14} color="#34D399" />
+                <Text style={styles.heroPctText}>{coveragePct}% Covered</Text>
+              </View>
+            </View>
+
+            <View style={styles.heroBarTrack}>
+              <View style={[styles.heroBarFill, { width: `${coveragePct}%` }]} />
+            </View>
+
+            <View style={styles.heroPillGrid}>
+              <Pressable
+                onPress={() =>
+                  router.push({ pathname: '/(tabs)/products', params: { status: 'Active' } })
+                }
+                style={({ pressed }) => [styles.heroStatusPill, pressed && styles.pressed]}
+              >
+                <View style={[styles.heroDot, { backgroundColor: '#34D399' }]} />
+                <Text style={styles.heroStatusCount}>{stats.activeWarranties}</Text>
+                <Text style={styles.heroStatusLabel}>Active</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() =>
+                  router.push({ pathname: '/(tabs)/products', params: { status: 'Expiring Soon' } })
+                }
+                style={({ pressed }) => [styles.heroStatusPill, pressed && styles.pressed]}
+              >
+                <View style={[styles.heroDot, { backgroundColor: '#FBBF24' }]} />
+                <Text style={styles.heroStatusCount}>{stats.expiringSoon}</Text>
+                <Text style={styles.heroStatusLabel}>Expiring</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() =>
+                  router.push({ pathname: '/(tabs)/products', params: { status: 'Expired' } })
+                }
+                style={({ pressed }) => [styles.heroStatusPill, pressed && styles.pressed]}
+              >
+                <View style={[styles.heroDot, { backgroundColor: '#F87171' }]} />
+                <Text style={styles.heroStatusCount}>{stats.expiredWarranties}</Text>
+                <Text style={styles.heroStatusLabel}>Expired</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.heroActionRow}>
+              <Pressable
+                onPress={() => router.push('/products/form')}
+                style={({ pressed }) => [styles.heroPrimaryBtn, pressed && styles.pressed]}
+              >
+                <MaterialCommunityIcons name="plus" size={18} color={Palette.primary} />
+                <Text style={styles.heroPrimaryBtnText}>Add Product</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.push('/(tabs)/scan')}
+                style={({ pressed }) => [styles.heroGhostBtn, pressed && styles.pressed]}
+              >
+                <MaterialCommunityIcons name="line-scan" size={17} color="#FFFFFF" />
+                <Text style={styles.heroGhostBtnText}>Scan Invoice</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Balanced 2x2 Lifecycle Metrics */}
           <View style={styles.statsGrid}>
-            <StatCard
-              label="Total Products"
-              value={stats.totalProducts}
-              icon="devices"
-              accentColor={Palette.primary}
-              accentBg={Palette.primaryLight}
-              onPress={() => router.push('/(tabs)/products')}
-            />
-            <StatCard
-              label="Active Warranties"
-              value={stats.activeWarranties}
-              icon="shield-check-outline"
-              accentColor={Palette.success}
-              accentBg={Palette.successBg}
-              onPress={() => router.push({ pathname: '/(tabs)/products', params: { status: 'Active' } })}
-            />
-            <StatCard
-              label="Expiring Soon"
-              value={stats.expiringSoon}
-              icon="clock-alert-outline"
-              accentColor={Palette.warning}
-              accentBg={Palette.warningBg}
-              onPress={() =>
-                router.push({ pathname: '/(tabs)/products', params: { status: 'Expiring Soon' } })
-              }
-            />
-            <StatCard
-              label="Expired Warranties"
-              value={stats.expiredWarranties}
-              icon="shield-off-outline"
-              accentColor={Palette.danger}
-              accentBg={Palette.dangerBg}
-              onPress={() => router.push({ pathname: '/(tabs)/products', params: { status: 'Expired' } })}
-            />
             <StatCard
               label="Active AMC"
               value={stats.activeAmcContracts}
@@ -223,14 +308,56 @@ export default function DashboardScreen() {
               accentBg={Palette.warningBg}
               onPress={() => router.push('/maintenance')}
             />
+            <StatCard
+              label="Vault Documents"
+              value={stats.totalDocuments}
+              icon="folder-lock-outline"
+              accentColor={Palette.primary}
+              accentBg={Palette.primaryLight}
+              onPress={() => router.push('/(tabs)/vault')}
+            />
           </View>
 
-          {/* Expense Summary & Category Distribution */}
+          {/* 4-Column Quick Action Dock */}
+          <SectionHeader title="Quick Workspace" />
+          <AppCard style={styles.dockCard}>
+            <View style={styles.dockGrid}>
+              {QUICK_ACTIONS.map((item) => (
+                <Pressable
+                  key={item.label}
+                  onPress={() => router.push(item.route as never)}
+                  style={({ pressed }) => [styles.dockItem, pressed && styles.pressed]}
+                >
+                  <View style={[styles.dockIconWrap, { backgroundColor: item.bg }]}>
+                    <MaterialCommunityIcons name={item.icon} size={22} color={item.color} />
+                  </View>
+                  <Text style={styles.dockLabel} numberOfLines={1}>
+                    {item.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </AppCard>
+
+          {/* Ownership Expenses & Category Breakdown */}
+          <SectionHeader title="Ownership Spend" />
           <AppCard style={styles.expenseCard}>
-            <Text style={styles.sectionTitle}>Ownership Expenses Overview</Text>
+            <View style={styles.spendTopRow}>
+              <View>
+                <Text style={styles.spendSubLabel}>Total Post-Purchase Spend</Text>
+                <Text style={styles.spendGrandVal}>
+                  {formatCurrency(totalSpend, 'USD', user?.privacyHideAmounts)}
+                </Text>
+              </View>
+              <View style={styles.spendCountPill}>
+                <MaterialCommunityIcons name="wrench-outline" size={14} color={Palette.primary} />
+                <Text style={styles.spendCountText}>{stats.totalRepairs} repairs</Text>
+              </View>
+            </View>
+
             <View style={styles.expenseRow}>
               <View style={styles.expenseCell}>
-                <Text style={styles.expenseLabel}>Repairs ({stats.totalRepairs})</Text>
+                <Text style={styles.expenseLabel}>Repairs</Text>
                 <Text style={styles.expenseVal}>
                   {formatCurrency(stats.totalRepairExpenses || 0, 'USD', user?.privacyHideAmounts)}
                 </Text>
@@ -238,7 +365,11 @@ export default function DashboardScreen() {
               <View style={styles.expenseCell}>
                 <Text style={styles.expenseLabel}>Maintenance</Text>
                 <Text style={styles.expenseVal}>
-                  {formatCurrency(stats.totalMaintenanceExpenses || 0, 'USD', user?.privacyHideAmounts)}
+                  {formatCurrency(
+                    stats.totalMaintenanceExpenses || 0,
+                    'USD',
+                    user?.privacyHideAmounts
+                  )}
                 </Text>
               </View>
               <View style={styles.expenseCell}>
@@ -248,113 +379,108 @@ export default function DashboardScreen() {
                 </Text>
               </View>
             </View>
+
             {data?.categoryDistribution && data.categoryDistribution.length > 0 ? (
               <View style={styles.catDistWrap}>
-                <Text style={styles.catDistTitle}>Category Distribution</Text>
-                {data.categoryDistribution.slice(0, 5).map((item) => (
-                  <View key={item.category} style={styles.catDistRow}>
-                    <Text style={styles.catDistName} numberOfLines={1}>{item.category}</Text>
-                    <Text style={styles.catDistMeta}>
-                      {item.count} item(s) • {formatCurrency(item.totalValue, 'USD', user?.privacyHideAmounts)}
-                    </Text>
-                  </View>
-                ))}
+                <Text style={styles.catDistTitle}>Top Asset Categories</Text>
+                {data.categoryDistribution.slice(0, 4).map((item) => {
+                  const pct = Math.max(
+                    8,
+                    Math.min(100, Math.round(((item.totalValue || item.count) / maxCategoryValue) * 100))
+                  );
+                  return (
+                    <View key={item.category} style={styles.catDistItem}>
+                      <View style={styles.catDistRow}>
+                        <Text style={styles.catDistName} numberOfLines={1}>
+                          {item.category}
+                        </Text>
+                        <Text style={styles.catDistMeta}>
+                          {item.count} {item.count === 1 ? 'item' : 'items'} •{' '}
+                          {formatCurrency(item.totalValue, 'USD', user?.privacyHideAmounts)}
+                        </Text>
+                      </View>
+                      <View style={styles.catBarTrack}>
+                        <View style={[styles.catBarFill, { width: `${pct}%` }]} />
+                      </View>
+                    </View>
+                  );
+                })}
               </View>
             ) : null}
           </AppCard>
 
-          {/* Lifecycle Modules & Quick Actions */}
-          <Text style={styles.sectionTitle}>Quick Actions &amp; Modules</Text>
-          <View style={styles.quickGrid}>
-            <QuickActionTile
-              icon="plus-box-outline"
-              label="Add Product"
-              onPress={() => router.push('/products/form')}
-            />
-            <QuickActionTile
-              icon="line-scan"
-              label="Scan / QR"
-              onPress={() => router.push('/(tabs)/scan')}
-            />
-            <QuickActionTile
-              icon="calendar-month-outline"
-              label="Expiry Calendar"
-              onPress={() => router.push('/calendar')}
-            />
-            <QuickActionTile
-              icon="file-certificate-outline"
-              label="AMC Tracker"
-              onPress={() => router.push('/amc')}
-            />
-            <QuickActionTile
-              icon="tools"
-              label="Maintenance"
-              onPress={() => router.push('/maintenance')}
-            />
-            <QuickActionTile
-              icon="clipboard-text-outline"
-              label="Claim Assistant"
-              onPress={() => router.push('/claims')}
-            />
-            <QuickActionTile
-              icon="account-group-outline"
-              label="Family Vault"
-              onPress={() => router.push('/family')}
-            />
-            <QuickActionTile
-              icon="wrench-outline"
-              label="Add Repair"
-              onPress={() => router.push('/repairs/form')}
-            />
-          </View>
-
-          {/* Warranty & Maintenance Alerts */}
-          {warrantyAlerts.length > 0 || maintenanceAlerts.length > 0 ? (
+          {/* Active Alerts */}
+          {alertCount > 0 ? (
             <>
-              <Text style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>
-                Active Alerts
-              </Text>
+              <SectionHeader title={`Action Required (${alertCount})`} />
               <AppCard noPadding style={styles.listCard}>
-                {[...warrantyAlerts, ...maintenanceAlerts].slice(0, 6).map((alert, idx, arr) => (
-                  <Pressable
-                    key={alert.id}
-                    onPress={() => router.push(`/products/${alert.productId}`)}
-                    style={[styles.listRow, idx < arr.length - 1 && styles.listRowBorder]}
-                  >
-                    <MaterialCommunityIcons
-                      name={alert.id.startsWith('wa-') ? 'shield-alert-outline' : 'wrench-clock'}
-                      size={22}
-                      color={alert.severity === 'high' ? Palette.danger : Palette.warning}
-                    />
-                    <View style={styles.listInfo}>
-                      <Text style={styles.listTitle}>{alert.title}</Text>
-                      <Text style={styles.listMeta}>{alert.message}</Text>
-                    </View>
-                    <MaterialCommunityIcons name="chevron-right" size={18} color={Palette.textMuted} />
-                  </Pressable>
-                ))}
+                {[...warrantyAlerts, ...maintenanceAlerts].slice(0, 6).map((alert, idx, arr) => {
+                  const high = alert.severity === 'high';
+                  return (
+                    <Pressable
+                      key={alert.id}
+                      onPress={() => router.push(`/products/${alert.productId}`)}
+                      style={({ pressed }) => [
+                        styles.listRow,
+                        idx < arr.length - 1 && styles.listRowBorder,
+                        pressed && styles.rowPressed,
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.rowIconBadge,
+                          { backgroundColor: high ? Palette.dangerBg : Palette.warningBg },
+                        ]}
+                      >
+                        <MaterialCommunityIcons
+                          name={alert.id.startsWith('wa-') ? 'shield-alert-outline' : 'wrench-clock'}
+                          size={20}
+                          color={high ? Palette.danger : Palette.warning}
+                        />
+                      </View>
+                      <View style={styles.listInfo}>
+                        <Text style={styles.listTitle}>{alert.title}</Text>
+                        <Text style={styles.listMeta}>{alert.message}</Text>
+                      </View>
+                      <MaterialCommunityIcons name="chevron-right" size={18} color={Palette.textMuted} />
+                    </Pressable>
+                  );
+                })}
               </AppCard>
             </>
           ) : null}
 
           {/* Upcoming Events */}
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Upcoming Events</Text>
-            <Pressable onPress={() => router.push('/calendar')}>
-              <Text style={styles.sectionLink}>Open Calendar</Text>
-            </Pressable>
-          </View>
+          <SectionHeader
+            title="Upcoming Milestones"
+            actionLabel="Open Calendar"
+            onAction={() => router.push('/calendar')}
+          />
           {upcomingEvents.length > 0 ? (
             <AppCard noPadding style={styles.listCard}>
               {upcomingEvents.map((ev, idx) => (
                 <Pressable
                   key={ev.id}
                   onPress={() => router.push(`/products/${ev.productId}`)}
-                  style={[
+                  style={({ pressed }) => [
                     styles.listRow,
                     idx < upcomingEvents.length - 1 && styles.listRowBorder,
+                    pressed && styles.rowPressed,
                   ]}
                 >
+                  <View style={[styles.rowIconBadge, { backgroundColor: Palette.primaryLight }]}>
+                    <MaterialCommunityIcons
+                      name={
+                        ev.type === 'maintenance'
+                          ? 'tools'
+                          : ev.type === 'amc_expiry'
+                            ? 'file-certificate-outline'
+                            : 'shield-check-outline'
+                      }
+                      size={19}
+                      color={Palette.primary}
+                    />
+                  </View>
                   <View style={styles.listInfo}>
                     <Text style={styles.listTitle}>{ev.title}</Text>
                     <Text style={styles.listMeta}>{formatReadableDate(ev.date)}</Text>
@@ -374,17 +500,15 @@ export default function DashboardScreen() {
           ) : (
             <EmptyState
               icon="calendar-check-outline"
-              title="No upcoming events"
-              subtitle="Add a product, AMC, or maintenance schedule to track upcoming milestones."
+              title="No upcoming milestones"
+              subtitle="Add a product, AMC plan, or service schedule to track key warranty deadlines."
             />
           )}
 
           {/* Recent Product Activity */}
           {recentActivity.length > 0 ? (
             <>
-              <Text style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>
-                Recent Product Activity
-              </Text>
+              <SectionHeader title="Recent Timeline Activity" />
               <AppCard noPadding style={styles.listCard}>
                 {recentActivity.slice(0, 5).map((ev, idx, arr) => (
                   <Pressable
@@ -392,8 +516,15 @@ export default function DashboardScreen() {
                     onPress={() =>
                       ev.productId?._id ? router.push(`/products/${ev.productId._id}`) : undefined
                     }
-                    style={[styles.listRow, idx < arr.length - 1 && styles.listRowBorder]}
+                    style={({ pressed }) => [
+                      styles.listRow,
+                      idx < arr.length - 1 && styles.listRowBorder,
+                      pressed && styles.rowPressed,
+                    ]}
                   >
+                    <View style={[styles.rowIconBadge, { backgroundColor: Palette.surfaceMuted }]}>
+                      <MaterialCommunityIcons name="history" size={19} color={Palette.primaryAccent} />
+                    </View>
                     <View style={styles.listInfo}>
                       <Text style={styles.listTitle}>{ev.title}</Text>
                       <Text style={styles.listMeta}>
@@ -409,12 +540,11 @@ export default function DashboardScreen() {
           ) : null}
 
           {/* Recent Repairs */}
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Recent Repairs</Text>
-            <Pressable onPress={() => router.push('/repairs/form')}>
-              <Text style={styles.sectionLink}>+ Log Repair</Text>
-            </Pressable>
-          </View>
+          <SectionHeader
+            title="Recent Repairs"
+            actionLabel="+ Log Repair"
+            onAction={() => router.push('/repairs/form')}
+          />
           {data && data.recentlyRepairedProducts.length > 0 ? (
             <AppCard noPadding style={styles.listCard}>
               {data.recentlyRepairedProducts.map((repair, idx) => {
@@ -429,11 +559,15 @@ export default function DashboardScreen() {
                     onPress={() =>
                       targetProductId ? router.push(`/products/${targetProductId}`) : undefined
                     }
-                    style={[
+                    style={({ pressed }) => [
                       styles.listRow,
                       idx < data.recentlyRepairedProducts.length - 1 && styles.listRowBorder,
+                      pressed && styles.rowPressed,
                     ]}
                   >
+                    <View style={[styles.rowIconBadge, { backgroundColor: Palette.infoBg }]}>
+                      <MaterialCommunityIcons name="wrench-outline" size={19} color={Palette.info} />
+                    </View>
                     <View style={styles.listInfo}>
                       <Text style={styles.listTitle}>
                         {prod ? `${prod.brand} ${prod.productName}` : 'Product Repair'}
@@ -455,34 +589,12 @@ export default function DashboardScreen() {
             <EmptyState
               icon="wrench-outline"
               title="No repair history yet"
-              subtitle="Log repair center visits, costs, and service invoices whenever a product is serviced."
+              subtitle="Log repair center visits, costs, and service invoices whenever an asset is serviced."
             />
           )}
         </>
       )}
     </ScrollView>
-  );
-}
-
-function QuickActionTile({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.quickTile, pressed && styles.pressed]}
-    >
-      <View style={styles.quickIcon}>
-        <MaterialCommunityIcons name={icon} size={20} color={Palette.primary} />
-      </View>
-      <Text style={styles.quickLabel}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -496,13 +608,19 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   greetingTextWrap: { flex: 1 },
-  greetingSub: { fontSize: 13, color: Palette.textSecondary, fontWeight: '500' },
-  greetingTitle: { fontSize: 22, fontWeight: '800', color: Palette.textPrimary, marginTop: 2 },
+  greetingSub: { fontSize: 13, color: Palette.textSecondary, fontWeight: '600' },
+  greetingTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: Palette.textPrimary,
+    marginTop: 2,
+    letterSpacing: -0.4,
+  },
   headerActions: { flexDirection: 'row', gap: Spacing.sm },
-  bellButton: {
+  iconActionBtn: {
     width: 42,
     height: 42,
-    borderRadius: Radii.md,
+    borderRadius: Radii.pill,
     backgroundColor: Palette.surface,
     borderWidth: 1,
     borderColor: Palette.border,
@@ -519,45 +637,223 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: Palette.warning,
   },
-  loadingWrap: { paddingVertical: 60, alignItems: 'center' },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, marginBottom: Spacing.xl },
-  sectionHeader: {
+  pressed: { opacity: 0.86, transform: [{ scale: 0.985 }] },
+  rowPressed: { backgroundColor: Palette.surfaceMuted },
+
+  /* Hero Card */
+  heroCard: {
+    backgroundColor: Palette.primary,
+    borderRadius: Radii.xl,
+    padding: Spacing.xl,
+    marginBottom: Spacing.lg,
+    overflow: 'hidden',
+    ...HeroShadow,
+  },
+  heroDecorCircleLg: {
+    position: 'absolute',
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    backgroundColor: 'rgba(59, 130, 246, 0.16)',
+    top: -65,
+    right: -45,
+  },
+  heroDecorCircleSm: {
+    position: 'absolute',
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    backgroundColor: 'rgba(52, 211, 153, 0.1)',
+    bottom: -35,
+    left: -25,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  heroEyebrow: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1,
+    color: '#93C5FD',
+  },
+  heroHeadlineRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 8,
+    marginTop: 4,
+  },
+  heroValue: {
+    fontSize: 34,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -1,
+  },
+  heroUnit: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#DBEAFE',
+  },
+  heroPctBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: Spacing.xl,
-    marginBottom: Spacing.sm,
+    gap: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radii.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
   },
-  sectionTitle: {
-    fontSize: 16,
+  heroPctText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+  heroBarTrack: {
+    height: 6,
+    borderRadius: 99,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    overflow: 'hidden',
+    marginTop: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  heroBarFill: {
+    height: 6,
+    borderRadius: 99,
+    backgroundColor: '#34D399',
+  },
+  heroPillGrid: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginBottom: Spacing.lg,
+  },
+  heroStatusPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: Radii.md,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  heroDot: { width: 7, height: 7, borderRadius: 4 },
+  heroStatusCount: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
+  heroStatusLabel: { fontSize: 11, fontWeight: '600', color: '#DBEAFE' },
+  heroActionRow: { flexDirection: 'row', gap: Spacing.sm },
+  heroPrimaryBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: Radii.md,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  heroPrimaryBtnText: { fontSize: 14, fontWeight: '800', color: Palette.primary },
+  heroGhostBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: Radii.md,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  heroGhostBtnText: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
+
+  /* KPI Grid & Dock */
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
+  dockCard: { paddingVertical: Spacing.md, paddingHorizontal: Spacing.sm },
+  dockGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  dockItem: {
+    width: '25%',
+    alignItems: 'center',
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: 4,
+  },
+  dockIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: Radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  dockLabel: {
+    fontSize: 11,
     fontWeight: '700',
     color: Palette.textPrimary,
-    marginBottom: Spacing.sm,
+    textAlign: 'center',
   },
-  sectionLink: { fontSize: 13, fontWeight: '600', color: Palette.primaryAccent, marginBottom: Spacing.sm },
-  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  quickTile: {
-    width: '48.5%',
-    backgroundColor: Palette.surface,
+
+  /* Expenses */
+  expenseCard: { marginBottom: Spacing.xs },
+  spendTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+  spendSubLabel: { fontSize: 12, fontWeight: '600', color: Palette.textSecondary },
+  spendGrandVal: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: Palette.primary,
+    marginTop: 2,
+    letterSpacing: -0.4,
+  },
+  spendCountPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: Palette.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radii.pill,
+  },
+  spendCountText: { fontSize: 12, fontWeight: '700', color: Palette.primary },
+  expenseRow: { flexDirection: 'row', gap: Spacing.sm },
+  expenseCell: {
+    flex: 1,
+    backgroundColor: Palette.surfaceMuted,
+    padding: Spacing.sm + 2,
     borderRadius: Radii.md,
     borderWidth: 1,
     borderColor: Palette.border,
-    padding: Spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    ...CardShadow,
   },
-  pressed: { opacity: 0.85 },
-  quickIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: Radii.sm,
-    backgroundColor: Palette.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
+  expenseLabel: { fontSize: 11, color: Palette.textMuted, fontWeight: '600' },
+  expenseVal: { fontSize: 14, fontWeight: '800', color: Palette.textPrimary, marginTop: 3 },
+  catDistWrap: {
+    marginTop: Spacing.lg,
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: Palette.border,
+    gap: 10,
   },
-  quickLabel: { fontSize: 13, fontWeight: '600', color: Palette.textPrimary, flexShrink: 1 },
+  catDistTitle: { fontSize: 12, fontWeight: '700', color: Palette.textSecondary },
+  catDistItem: { gap: 4 },
+  catDistRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  catDistName: { fontSize: 12, fontWeight: '700', color: Palette.textPrimary, flex: 1 },
+  catDistMeta: { fontSize: 12, fontWeight: '600', color: Palette.textSecondary },
+  catBarTrack: {
+    height: 5,
+    borderRadius: 99,
+    backgroundColor: Palette.surfaceMuted,
+    overflow: 'hidden',
+  },
+  catBarFill: {
+    height: 5,
+    borderRadius: 99,
+    backgroundColor: Palette.primaryAccent,
+  },
+
+  /* List Cards */
   listCard: { overflow: 'hidden' },
   listRow: {
     flexDirection: 'row',
@@ -567,17 +863,14 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   listRowBorder: { borderBottomWidth: 1, borderBottomColor: Palette.border },
+  rowIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: Radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   listInfo: { flex: 1 },
   listTitle: { fontSize: 14, fontWeight: '700', color: Palette.textPrimary, marginBottom: 2 },
   listMeta: { fontSize: 12, color: Palette.textSecondary },
-  expenseCard: { marginBottom: Spacing.xl },
-  expenseRow: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.xs },
-  expenseCell: { flex: 1, backgroundColor: Palette.surfaceMuted, padding: Spacing.sm, borderRadius: Radii.sm, borderWidth: 1, borderColor: Palette.border },
-  expenseLabel: { fontSize: 11, color: Palette.textMuted, fontWeight: '600' },
-  expenseVal: { fontSize: 14, fontWeight: '800', color: Palette.primary, marginTop: 2 },
-  catDistWrap: { marginTop: Spacing.md, paddingTop: Spacing.sm, borderTopWidth: 1, borderTopColor: Palette.border, gap: 4 },
-  catDistTitle: { fontSize: 12, fontWeight: '700', color: Palette.textSecondary, marginBottom: 2 },
-  catDistRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  catDistName: { fontSize: 12, fontWeight: '600', color: Palette.textPrimary, flex: 1 },
-  catDistMeta: { fontSize: 12, color: Palette.textSecondary },
 });

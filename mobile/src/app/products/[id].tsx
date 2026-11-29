@@ -11,7 +11,17 @@ import {
 } from 'react-native';
 import { Button, ProgressBar, TextInput } from 'react-native-paper';
 import QRCode from 'react-native-qrcode-svg';
-import { AppCard, AuthImage, CostBreakdownChart, EmptyState, ErrorBanner, LoadingSkeleton, OfflineBanner, StatusBadge } from '../../components/ui/Common';
+import {
+  AppCard,
+  AuthImage,
+  CostBreakdownChart,
+  EmptyState,
+  ErrorBanner,
+  LoadingSkeleton,
+  OfflineBanner,
+  StatusBadge,
+  getCategoryIcon,
+} from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
 import { extractErrorMessage, productsApi, repairsApi } from '../../services/api';
@@ -22,7 +32,7 @@ import {
   sharePdfFile,
 } from '../../services/pdfService';
 import { loadCachedSlice, saveCachedSlice } from '../../services/storage';
-import { Palette, Radii, Spacing } from '../../theme/tokens';
+import { HeroShadow, Palette, Radii, Spacing } from '../../theme/tokens';
 import { Product } from '../../types';
 import { formatCurrency, formatFileSize, formatReadableDate } from '../../utils/dateUtils';
 
@@ -243,100 +253,116 @@ export default function ProductDetailScreen() {
         <OfflineBanner />
         {error ? <ErrorBanner message={error} onRetry={loadProduct} /> : null}
 
-        {/* Product Header Card */}
-        <AppCard>
-          <View style={styles.headerRow}>
-            {product.productImageUrl ? (
-              <AuthImage uri={product.productImageUrl} style={styles.heroImg} />
-            ) : (
-              <View style={styles.heroPlaceholder}>
-                <MaterialCommunityIcons name="devices" size={32} color={Palette.primary} />
-              </View>
-            )}
-            <View style={styles.headerInfo}>
-              <Text style={styles.productTitle}>{product.productName}</Text>
-              <Text style={styles.brandText}>
-                {product.brand} • {product.category}
-              </Text>
-              <View style={styles.badgeRow}>
-                <StatusBadge status={warrantyMetrics.warrantyStatus} />
-                {product.lifecycleStatus && product.lifecycleStatus !== 'Active' ? (
-                  <StatusBadge status={product.lifecycleStatus} />
-                ) : null}
+        {/* Executive Navy Product Hero Header Card */}
+        <AppCard noPadding style={styles.heroCardWrap}>
+          <View style={styles.heroBanner}>
+            <View style={styles.heroDecorDot} />
+            <View style={styles.headerRow}>
+              {product.productImageUrl ? (
+                <AuthImage uri={product.productImageUrl} style={styles.heroImg} />
+              ) : (
+                <View style={styles.heroPlaceholder}>
+                  <MaterialCommunityIcons
+                    name={getCategoryIcon(product.category)}
+                    size={32}
+                    color="#FFFFFF"
+                  />
+                </View>
+              )}
+              <View style={styles.headerInfo}>
+                <Text style={styles.heroEyebrow}>
+                  {product.brand.toUpperCase()} • {product.category.toUpperCase()}
+                </Text>
+                <Text style={styles.productTitle}>{product.productName}</Text>
+                <View style={styles.badgeRow}>
+                  <StatusBadge status={warrantyMetrics.warrantyStatus} />
+                  {product.lifecycleStatus && product.lifecycleStatus !== 'Active' ? (
+                    <StatusBadge status={product.lifecycleStatus} />
+                  ) : null}
+                  {product.purchasePrice ? (
+                    <View style={styles.heroPricePill}>
+                      <Text style={styles.heroPriceText}>
+                        {formatCurrency(product.purchasePrice, product.currency, hideAmounts)}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
               </View>
             </View>
           </View>
 
-          <View style={styles.actionRow}>
-            {isOwner ? (
+          <View style={styles.heroBody}>
+            <View style={styles.actionRow}>
+              {isOwner ? (
+                <Button
+                  mode="outlined"
+                  icon="pencil-outline"
+                  onPress={() =>
+                    router.push({ pathname: '/products/form', params: { id: product.id } })
+                  }
+                  style={styles.actionBtn}
+                >
+                  Edit
+                </Button>
+              ) : null}
               <Button
-                mode="outlined"
-                icon="pencil-outline"
-                onPress={() =>
-                  router.push({ pathname: '/products/form', params: { id: product.id } })
-                }
+                mode="contained"
+                icon="file-pdf-box"
+                loading={exportingPdf}
+                disabled={exportingPdf}
+                buttonColor={Palette.primary}
+                onPress={handleExportPdf}
                 style={styles.actionBtn}
               >
-                Edit
+                PDF Report
               </Button>
-            ) : null}
-            <Button
-              mode="contained"
-              icon="file-pdf-box"
-              loading={exportingPdf}
-              disabled={exportingPdf}
-              buttonColor={Palette.primary}
-              onPress={handleExportPdf}
-              style={styles.actionBtn}
-            >
-              PDF Report
-            </Button>
+              {isOwner ? (
+                <Button
+                  mode="outlined"
+                  icon="delete-outline"
+                  textColor={Palette.danger}
+                  onPress={handleDeleteProduct}
+                >
+                  Delete
+                </Button>
+              ) : null}
+            </View>
+
             {isOwner ? (
-              <Button
-                mode="outlined"
-                icon="delete-outline"
-                textColor={Palette.danger}
-                onPress={handleDeleteProduct}
-              >
-                Delete
-              </Button>
+              <View style={styles.quickLinkBar}>
+                <Button
+                  mode="text"
+                  compact
+                  icon="tools"
+                  onPress={() =>
+                    router.push({ pathname: '/maintenance', params: { productId: product.id } })
+                  }
+                >
+                  + Maintenance
+                </Button>
+                <Button
+                  mode="text"
+                  compact
+                  icon="file-certificate-outline"
+                  onPress={() =>
+                    router.push({ pathname: '/amc', params: { productId: product.id } })
+                  }
+                >
+                  + AMC
+                </Button>
+                <Button
+                  mode="text"
+                  compact
+                  icon="clipboard-check-outline"
+                  onPress={() =>
+                    router.push({ pathname: '/claims', params: { productId: product.id } })
+                  }
+                >
+                  + Claim
+                </Button>
+              </View>
             ) : null}
           </View>
-
-          {isOwner ? (
-            <View style={styles.quickLinkBar}>
-              <Button
-                mode="text"
-                compact
-                icon="tools"
-                onPress={() =>
-                  router.push({ pathname: '/maintenance', params: { productId: product.id } })
-                }
-              >
-                + Maintenance
-              </Button>
-              <Button
-                mode="text"
-                compact
-                icon="file-certificate-outline"
-                onPress={() =>
-                  router.push({ pathname: '/amc', params: { productId: product.id } })
-                }
-              >
-                + AMC
-              </Button>
-              <Button
-                mode="text"
-                compact
-                icon="clipboard-check-outline"
-                onPress={() =>
-                  router.push({ pathname: '/claims', params: { productId: product.id } })
-                }
-              >
-                + Claim
-              </Button>
-            </View>
-          ) : null}
         </AppCard>
 
         {/* Standard & Extended Warranty */}
@@ -762,16 +788,55 @@ const styles = StyleSheet.create({
   centerPad: { flex: 1, padding: Spacing.lg },
   container: { flex: 1, backgroundColor: Palette.background },
   content: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: Spacing.xxxl },
+  heroCardWrap: { overflow: 'hidden', ...HeroShadow },
+  heroBanner: {
+    backgroundColor: Palette.primary,
+    padding: Spacing.lg,
+    overflow: 'hidden',
+  },
+  heroDecorDot: {
+    position: 'absolute',
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: 'rgba(59, 130, 246, 0.18)',
+    top: -55,
+    right: -35,
+  },
+  heroBody: { padding: Spacing.lg, backgroundColor: Palette.surface },
   headerRow: { flexDirection: 'row', gap: Spacing.md, alignItems: 'center' },
-  heroImg: { width: 68, height: 68, borderRadius: Radii.md, backgroundColor: Palette.surfaceMuted },
-  heroPlaceholder: { width: 68, height: 68, borderRadius: Radii.md, backgroundColor: Palette.primaryLight, alignItems: 'center', justifyContent: 'center' },
+  heroImg: {
+    width: 68,
+    height: 68,
+    borderRadius: Radii.md,
+    backgroundColor: Palette.surfaceMuted,
+    borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+  },
+  heroPlaceholder: {
+    width: 68,
+    height: 68,
+    borderRadius: Radii.md,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   headerInfo: { flex: 1, gap: 4 },
-  productTitle: { fontSize: 19, fontWeight: '800', color: Palette.textPrimary },
-  brandText: { fontSize: 13, color: Palette.textSecondary },
-  badgeRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 2 },
-  actionRow: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.lg, flexWrap: 'wrap' },
+  heroEyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8, color: '#93C5FD' },
+  productTitle: { fontSize: 20, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.3 },
+  heroPricePill: {
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Radii.pill,
+  },
+  heroPriceText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
+  badgeRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' },
+  actionRow: { flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' },
   actionBtn: { flex: 1 },
-  quickLinkBar: { flexDirection: 'row', justifyContent: 'space-around', marginTop: Spacing.sm, paddingTop: Spacing.sm, borderTopWidth: 1, borderTopColor: Palette.border },
+  quickLinkBar: { flexDirection: 'row', justifyContent: 'space-around', marginTop: Spacing.md, paddingTop: Spacing.sm, borderTopWidth: 1, borderTopColor: Palette.border },
   cardTitle: { fontSize: 16, fontWeight: '700', color: Palette.textPrimary, marginBottom: Spacing.xs },
   tierLabel: { fontSize: 12, fontWeight: '700', color: Palette.primaryAccent },
   daysRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginBottom: Spacing.sm },

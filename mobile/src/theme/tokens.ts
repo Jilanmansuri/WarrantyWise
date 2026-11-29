@@ -3,13 +3,17 @@ import { MD3DarkTheme, MD3LightTheme, configureFonts } from 'react-native-paper'
 
 export const Palette = {
   primary: '#0F295C', // Deep authoritative navy blue
+  primaryDark: '#091B40',
   primaryAccent: '#1E40AF',
   primaryLight: '#E8EEF9',
   primaryMuted: '#3B5998',
-  background: '#F4F6FA',
+  emerald: '#059669',
+  emeraldBright: '#34D399',
+  emeraldBg: '#ECFDF5',
+  background: '#F5F7FB',
   surface: '#FFFFFF',
   surfaceMuted: '#F8FAFC',
-  border: '#E2E8F0',
+  border: '#E5ECF6',
   textPrimary: '#0F172A',
   textSecondary: '#475569',
   textMuted: '#64748B',
@@ -57,19 +61,37 @@ export const Radii = {
 
 export const CardShadow = Platform.select({
   ios: {
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
+    shadowColor: '#0F295C',
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06,
-    shadowRadius: 8,
+    shadowRadius: 12,
   },
   android: {
     elevation: 2,
   },
   default: {
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
+    shadowColor: '#0F295C',
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06,
-    shadowRadius: 8,
+    shadowRadius: 12,
+  },
+});
+
+export const HeroShadow = Platform.select({
+  ios: {
+    shadowColor: '#0F295C',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 18,
+  },
+  android: {
+    elevation: 6,
+  },
+  default: {
+    shadowColor: '#0F295C',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 18,
   },
 });
 

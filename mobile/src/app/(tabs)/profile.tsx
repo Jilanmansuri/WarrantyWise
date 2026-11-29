@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Button, Switch, TextInput } from 'react-native-paper';
-import { AppCard } from '../../components/ui/Common';
+import { AppCard, SectionHeader } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import {
   applyCustomApiUrl,
@@ -24,7 +24,7 @@ import {
   resolveApiBaseUrl,
 } from '../../services/api';
 import { generateMultiProductPdf, sharePdfFile } from '../../services/pdfService';
-import { Palette, Radii, Spacing } from '../../theme/tokens';
+import { HeroShadow, Palette, Radii, Spacing } from '../../theme/tokens';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -155,64 +155,76 @@ export default function ProfileScreen() {
     .slice(0, 2);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* User Profile Card */}
-      <AppCard>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      {/* Executive Navy Account Hero Card */}
+      <View style={styles.heroAccountCard}>
+        <View style={styles.heroGlow} />
         <View style={styles.profileHeader}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>{initials}</Text>
           </View>
           <View style={styles.profileInfo}>
-            <Text style={styles.userName}>{user?.name}</Text>
-            <Text style={styles.userEmail}>{user?.email}</Text>
+            <View style={styles.vaultMemberTag}>
+              <MaterialCommunityIcons name="shield-check" size={12} color="#34D399" />
+              <Text style={styles.vaultMemberText}>WARRANTYWISE VAULT</Text>
+            </View>
+            <Text style={styles.userName} numberOfLines={1}>{user?.name}</Text>
+            <Text style={styles.userEmail} numberOfLines={1}>{user?.email}</Text>
             {user?.phone ? <Text style={styles.userPhone}>{user.phone}</Text> : null}
           </View>
-          <Button
-            mode="outlined"
-            compact
+          <Pressable
             onPress={() => {
               setName(user?.name || '');
               setPhone(user?.phone || '');
               setEditModalOpen(true);
             }}
+            style={({ pressed }) => [styles.editHeroBtn, pressed && { opacity: 0.85 }]}
           >
-            Edit
-          </Button>
+            <MaterialCommunityIcons name="pencil-outline" size={15} color="#FFFFFF" />
+            <Text style={styles.editHeroText}>Edit</Text>
+          </Pressable>
         </View>
-      </AppCard>
+      </View>
 
       {/* Reports, Lifecycle Tools & Notifications */}
-      <AppCard noPadding>
+      <SectionHeader title="Lifecycle & Reports" />
+      <AppCard noPadding style={styles.groupCard}>
         <MenuRow
           icon="file-pdf-box"
+          iconColor={Palette.danger}
+          iconBg={Palette.dangerBg}
           title="Export Multi-Product PDF Report"
           subtitle={exportingPortfolio ? 'Generating PDF...' : 'Share or save complete warranty portfolio'}
           onPress={handleExportPortfolioPdf}
         />
         {(
           [
-            ['calendar-month-outline', 'Warranty & Service Calendar', 'Monthly and weekly view of expiries, maintenance & AMC', '/calendar'],
-            ['file-certificate-outline', 'AMC Contracts Tracker', 'Manage Annual Maintenance Contracts & visits', '/amc'],
-            ['tools', 'Smart Maintenance Reminders', 'Recurring service schedules & history', '/maintenance'],
-            ['clipboard-check-outline', 'Warranty Claim Assistant', 'Checklists, reference numbers & claim status', '/claims'],
-            ['account-group-outline', 'Family Product Vault', 'Organize & share warranties across family members', '/family'],
-            ['cloud-sync-outline', 'Offline Cache & Sync Queue', 'Inspect offline changes and sync status', '/offline'],
-            ['bell-cog-outline', 'Notification Settings', 'Configure 30d/7d/1d warranty, AMC & maintenance alerts', '/notifications'],
+            ['calendar-month-outline', '#0F766E', '#CCFBF1', 'Warranty & Service Calendar', 'Monthly expiries, maintenance & AMC', '/calendar'],
+            ['file-certificate-outline', '#047857', '#D1FAE5', 'AMC Contracts Tracker', 'Annual Maintenance Contracts & visits', '/amc'],
+            ['tools', '#B45309', '#FEF3C7', 'Smart Maintenance Reminders', 'Recurring service schedules & history', '/maintenance'],
+            ['clipboard-check-outline', '#6D28D9', '#EDE9FE', 'Warranty Claim Assistant', 'Checklists, reference numbers & status', '/claims'],
+            ['account-group-outline', '#BE185D', '#FCE7F3', 'Family Product Vault', 'Share warranties across family members', '/family'],
+            ['cloud-sync-outline', '#1D4ED8', '#DBEAFE', 'Offline Cache & Sync Queue', 'Inspect offline changes and sync status', '/offline'],
+            ['bell-cog-outline', Palette.primary, Palette.primaryLight, 'Notification Settings', 'Configure 30d/7d/1d expiry & AMC alerts', '/notifications'],
           ] as const
-        ).map(([icon, title, subtitle, route]) => (
+        ).map(([icon, iconColor, iconBg, title, subtitle, route], idx, arr) => (
           <MenuRow
             key={route}
             icon={icon}
+            iconColor={iconColor}
+            iconBg={iconBg}
             title={title}
             subtitle={subtitle}
             onPress={() => router.push(route)}
+            isLast={idx === arr.length - 1}
           />
         ))}
       </AppCard>
 
       {/* Theme Settings */}
+      <SectionHeader title="Appearance & Privacy" />
       <AppCard>
-        <Text style={styles.sectionTitle}>Theme Settings</Text>
+        <Text style={styles.sectionTitle}>Theme Preference</Text>
         <Text style={styles.sectionSub}>
           WarrantyWise uses a clean light executive theme with dark navy accents.
         </Text>
@@ -238,7 +250,7 @@ export default function ProfileScreen() {
 
       {/* Privacy Settings */}
       <AppCard>
-        <Text style={styles.sectionTitle}>Privacy Settings</Text>
+        <Text style={styles.sectionTitle}>Privacy &amp; Security</Text>
         <View style={styles.switchRow}>
           <View style={styles.switchBody}>
             <Text style={styles.switchTitle}>Mask Purchase &amp; Repair Amounts</Text>
@@ -264,15 +276,20 @@ export default function ProfileScreen() {
       </AppCard>
 
       {/* Server & About */}
-      <AppCard noPadding>
+      <SectionHeader title="System & Connection" />
+      <AppCard noPadding style={styles.groupCard}>
         <MenuRow
           icon="server-network"
+          iconColor="#0F766E"
+          iconBg="#CCFBF1"
           title="Backend API Server URL"
           subtitle={apiUrl}
           onPress={() => setApiModalOpen(true)}
         />
         <MenuRow
           icon="information-outline"
+          iconColor={Palette.primary}
+          iconBg={Palette.primaryLight}
           title="About WarrantyWise"
           subtitle="Version 1.0.0 • Smart Warranty & Repair Management"
           onPress={() =>
@@ -281,6 +298,7 @@ export default function ProfileScreen() {
               'WarrantyWise v1.0.0\n\nHelps you securely store purchase invoices, track warranty expiry dates with leap-year precision, maintain product repair timelines, evaluate claim readiness, and export PDF reports.'
             )
           }
+          isLast
         />
       </AppCard>
 
@@ -384,19 +402,32 @@ export default function ProfileScreen() {
 
 function MenuRow({
   icon,
+  iconColor = Palette.primary,
+  iconBg = Palette.primaryLight,
   title,
   subtitle,
   onPress,
+  isLast = false,
 }: {
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  iconColor?: string;
+  iconBg?: string;
   title: string;
   subtitle: string;
   onPress: () => void;
+  isLast?: boolean;
 }) {
   return (
-    <Pressable onPress={onPress} style={styles.menuRow}>
-      <View style={styles.menuIcon}>
-        <MaterialCommunityIcons name={icon} size={20} color={Palette.primary} />
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.menuRow,
+        isLast && styles.menuRowLast,
+        pressed && styles.menuRowPressed,
+      ]}
+    >
+      <View style={[styles.menuIcon, { backgroundColor: iconBg }]}>
+        <MaterialCommunityIcons name={icon} size={20} color={iconColor} />
       </View>
       <View style={styles.menuText}>
         <Text style={styles.menuTitle}>{title}</Text>
@@ -412,20 +443,53 @@ function MenuRow({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Palette.background },
   content: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: Spacing.xxxl },
+  heroAccountCard: {
+    backgroundColor: Palette.primary,
+    borderRadius: Radii.xl,
+    padding: Spacing.xl,
+    overflow: 'hidden',
+    ...HeroShadow,
+  },
+  heroGlow: {
+    position: 'absolute',
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: 'rgba(59, 130, 246, 0.2)',
+    top: -60,
+    right: -40,
+  },
   profileHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: Palette.primary,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: { color: '#FFFFFF', fontSize: 19, fontWeight: '800' },
   profileInfo: { flex: 1 },
-  userName: { fontSize: 18, fontWeight: '800', color: Palette.textPrimary },
-  userEmail: { fontSize: 13, color: Palette.textSecondary },
-  userPhone: { fontSize: 12, color: Palette.textMuted, marginTop: 2 },
+  vaultMemberTag: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 },
+  vaultMemberText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: '#34D399' },
+  userName: { fontSize: 19, fontWeight: '800', color: '#FFFFFF' },
+  userEmail: { fontSize: 13, color: '#DBEAFE' },
+  userPhone: { fontSize: 12, color: '#93C5FD', marginTop: 2 },
+  editHeroBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radii.pill,
+  },
+  editHeroText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+  groupCard: { overflow: 'hidden' },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -434,11 +498,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Palette.border,
   },
+  menuRowLast: { borderBottomWidth: 0 },
+  menuRowPressed: { backgroundColor: Palette.surfaceMuted },
   menuIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: Radii.sm,
-    backgroundColor: Palette.primaryLight,
+    width: 38,
+    height: 38,
+    borderRadius: Radii.md,
     alignItems: 'center',
     justifyContent: 'center',
   },

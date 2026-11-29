@@ -4,6 +4,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { Dimensions, FlatList, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BrandLogo } from '../components/ui/Common';
 import { useAuth } from '../context/AuthContext';
 import { CardShadow, Palette, Radii, Spacing } from '../theme/tokens';
 
@@ -75,7 +76,10 @@ export default function OnboardingScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topRow}>
-        <Text style={styles.brand}>WarrantyWise</Text>
+        <View style={styles.brandRow}>
+          <BrandLogo size={32} framed />
+          <Text style={styles.brand}>WarrantyWise</Text>
+        </View>
         <Button mode="text" compact textColor={Palette.textSecondary} onPress={handleFinish}>
           Skip
         </Button>
@@ -90,11 +94,16 @@ export default function OnboardingScreen() {
         keyExtractor={(item) => item.id}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={{ viewAreaCoveragePercentThreshold: 50 }}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <View style={styles.slide}>
             <View style={styles.card}>
-              <View style={[styles.iconBox, { backgroundColor: Palette.primaryLight }]}>
-                <MaterialCommunityIcons name={item.icon} size={56} color={item.accent} />
+              <Text style={styles.stepPill}>
+                FEATURE 0{index + 1} / 0{SLIDES.length}
+              </Text>
+              <View style={[styles.iconHalo, { backgroundColor: `${item.accent}14` }]}>
+                <View style={[styles.iconBox, { backgroundColor: `${item.accent}20` }]}>
+                  <MaterialCommunityIcons name={item.icon} size={50} color={item.accent} />
+                </View>
               </View>
               <Text style={styles.title}>{item.title}</Text>
               <Text style={styles.description}>{item.description}</Text>
@@ -139,6 +148,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.md,
   },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
   brand: {
     fontSize: 18,
     fontWeight: '800',
@@ -158,13 +172,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     ...CardShadow,
   },
+  stepPill: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
+    color: Palette.primaryAccent,
+    backgroundColor: Palette.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radii.pill,
+    marginBottom: Spacing.xl,
+  },
+  iconHalo: {
+    width: 132,
+    height: 132,
+    borderRadius: 66,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.xl,
+  },
   iconBox: {
-    width: 110,
-    height: 110,
+    width: 96,
+    height: 96,
     borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.xxl,
   },
   title: {
     fontSize: 22,

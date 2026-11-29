@@ -10,22 +10,38 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Chip, Searchbar } from 'react-native-paper';
-import { AppCard, AuthImage, EmptyState, ErrorBanner, LoadingSkeleton, OfflineBanner, StatusBadge } from '../../components/ui/Common';
+import { Searchbar } from 'react-native-paper';
+import {
+  AppCard,
+  AuthImage,
+  EmptyState,
+  ErrorBanner,
+  LoadingSkeleton,
+  OfflineBanner,
+  StatusBadge,
+  getCategoryIcon,
+} from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
 import { extractErrorMessage, productsApi } from '../../services/api';
 import { loadCachedSlice, saveCachedSlice } from '../../services/storage';
-import { Palette, Radii, Spacing } from '../../theme/tokens';
+import { CardShadow, Palette, Radii, Spacing } from '../../theme/tokens';
 import { PRODUCT_CATEGORIES, Product } from '../../types';
 import { formatCurrency, formatReadableDate } from '../../utils/dateUtils';
 
 const STATUS_FILTERS = ['All', 'Active', 'Expiring Soon', 'Expired'] as const;
 const SORT_OPTIONS = [
-  { key: 'purchaseDate_desc', label: 'Newest Purchase' },
-  { key: 'purchaseDate_asc', label: 'Oldest Purchase' },
+  { key: 'purchaseDate_desc', label: 'Newest' },
+  { key: 'purchaseDate_asc', label: 'Oldest' },
   { key: 'expiry_asc', label: 'Expiring Soonest' },
 ] as const;
+
+function getStatusAccent(status: string): string {
+  if (status === 'Active') return Palette.success;
+  if (status === 'Expiring Soon') return Palette.warning;
+  if (status === 'Expired') return Palette.danger;
+  return Palette.primaryAccent;
+}
 
 export default function ProductsScreen() {
   const router = useRouter();
@@ -129,6 +145,8 @@ export default function ProductsScreen() {
     }, [fetchProducts])
   );
 
+  const hasFilters = Boolean(search.trim()) || category !== 'All' || status !== 'All';
+
   return (
     <View style={styles.container}>
       <View style={styles.topSection}>
@@ -146,78 +164,87 @@ export default function ProductsScreen() {
           />
           <Pressable
             onPress={() => router.push('/products/form')}
-            style={styles.addBtn}
+            style={({ pressed }) => [styles.addBtn, pressed && styles.pressed]}
             accessibilityLabel="Add new product"
           >
             <MaterialCommunityIcons name="plus" size={24} color="#FFFFFF" />
           </Pressable>
         </View>
 
-        {/* Status filter */}
+        {/* Status pills */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipRow}
+          contentContainerStyle={styles.filterRow}
         >
-          {STATUS_FILTERS.map((st) => (
-            <Chip
-              key={st}
-              selected={status === st}
-              onPress={() => setStatus(st)}
-              style={[styles.chip, status === st && styles.chipSelected]}
-              textStyle={[styles.chipText, status === st && styles.chipTextSelected]}
-            >
-              {st}
-            </Chip>
-          ))}
+          {STATUS_FILTERS.map((st) => {
+            const active = status === st;
+            return (
+              <Pressable
+                key={st}
+                onPress={() => setStatus(st)}
+                style={[styles.statusPill, active && styles.statusPillActive]}
+              >
+                <Text style={[styles.statusPillText, active && styles.statusPillTextActive]}>
+                  {st}
+                </Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
 
-        {/* Category filter */}
+        {/* Categories + Sort + Family toggle */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipRow}
+          contentContainerStyle={styles.metaFilterRow}
         >
-          {['All', ...PRODUCT_CATEGORIES].map((cat) => (
-            <Chip
-              key={cat}
-              selected={category === cat}
-              onPress={() => setCategory(cat)}
-              compact
-              style={[styles.chip, category === cat && styles.chipSelected]}
-              textStyle={[styles.chipText, category === cat && styles.chipTextSelected]}
-            >
-              {cat}
-            </Chip>
-          ))}
-        </ScrollView>
-
-        {/* Sort pills */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.sortRow}
-        >
-          <Text style={styles.sortLabel}>Sort:</Text>
           {SORT_OPTIONS.map((opt) => (
             <Pressable
               key={opt.key}
               onPress={() => setSort(opt.key)}
-              style={[styles.sortPill, sort === opt.key && styles.sortPillActive]}
+              style={[styles.compactPill, sort === opt.key && styles.compactPillActive]}
             >
-              <Text style={[styles.sortPillText, sort === opt.key && styles.sortPillTextActive]}>
+              <MaterialCommunityIcons
+                name="sort-variant"
+                size={13}
+                color={sort === opt.key ? '#FFFFFF' : Palette.textSecondary}
+              />
+              <Text style={[styles.compactPillText, sort === opt.key && styles.compactPillTextActive]}>
                 {opt.label}
               </Text>
             </Pressable>
           ))}
           <Pressable
             onPress={() => setIncludeShared((p) => !p)}
-            style={[styles.sortPill, includeShared && styles.sortPillActive]}
+            style={[styles.compactPill, includeShared && styles.compactPillActive]}
           >
-            <Text style={[styles.sortPillText, includeShared && styles.sortPillTextActive]}>
-              + Family Shared
+            <MaterialCommunityIcons
+              name="account-group-outline"
+              size={13}
+              color={includeShared ? '#FFFFFF' : Palette.textSecondary}
+            />
+            <Text style={[styles.compactPillText, includeShared && styles.compactPillTextActive]}>
+              Family
             </Text>
           </Pressable>
+          <View style={styles.filterDivider} />
+          {['All', ...PRODUCT_CATEGORIES].map((cat) => (
+            <Pressable
+              key={cat}
+              onPress={() => setCategory(cat)}
+              style={[styles.compactPill, category === cat && styles.categoryPillActive]}
+            >
+              <Text
+                style={[
+                  styles.compactPillText,
+                  category === cat && styles.categoryPillTextActive,
+                ]}
+              >
+                {cat === 'All' ? 'All Categories' : cat}
+              </Text>
+            </Pressable>
+          ))}
         </ScrollView>
       </View>
 
@@ -247,66 +274,134 @@ export default function ProductsScreen() {
               tintColor={Palette.primary}
             />
           }
+          ListHeaderComponent={
+            products.length > 0 ? (
+              <View style={styles.resultBar}>
+                <Text style={styles.resultCountText}>
+                  {products.length} {products.length === 1 ? 'asset' : 'assets'}
+                </Text>
+                {hasFilters ? (
+                  <Pressable
+                    onPress={() => {
+                      setSearch('');
+                      setCategory('All');
+                      setStatus('All');
+                    }}
+                  >
+                    <Text style={styles.resetFiltersText}>Clear filters</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : undefined
+          }
           ListEmptyComponent={
             <EmptyState
               icon="devices"
               title="No matching products"
               subtitle={
-                search || category !== 'All' || status !== 'All'
+                hasFilters
                   ? 'Try clearing your search or filters.'
                   : 'Add your first product manually or by scanning a purchase invoice.'
               }
-              actionLabel="Add Product"
-              onAction={() => router.push('/products/form')}
+              actionLabel={hasFilters ? 'Reset Filters' : 'Add Product'}
+              onAction={() => {
+                if (hasFilters) {
+                  setSearch('');
+                  setCategory('All');
+                  setStatus('All');
+                } else {
+                  router.push('/products/form');
+                }
+              }}
             />
           }
-          renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(`/products/${item.id}`)}>
-              <AppCard style={styles.productCard}>
-                <View style={styles.cardTop}>
-                  {item.productImageUrl ? (
-                    <AuthImage uri={item.productImageUrl} style={styles.thumb} />
-                  ) : (
-                    <View style={styles.thumbPlaceholder}>
-                      <MaterialCommunityIcons name="cube-outline" size={24} color={Palette.primary} />
-                    </View>
-                  )}
+          renderItem={({ item }) => {
+            const accent = getStatusAccent(item.warrantyMetrics.warrantyStatus);
+            const score = item.claimReadiness.score;
+            const scoreBg =
+              score >= 80
+                ? Palette.successBg
+                : score >= 50
+                  ? Palette.warningBg
+                  : Palette.surfaceMuted;
+            const scoreFg =
+              score >= 80
+                ? Palette.success
+                : score >= 50
+                  ? Palette.warning
+                  : Palette.textSecondary;
+            const pct = Math.max(0, Math.min(100, item.warrantyMetrics.progressPercent));
 
-                  <View style={styles.cardMain}>
-                    <View style={styles.cardTitleRow}>
-                      <Text style={styles.productName} numberOfLines={1}>
-                        {item.productName}
-                      </Text>
-                      <StatusBadge status={item.warrantyMetrics.warrantyStatus} />
-                    </View>
-                    <Text style={styles.brandLine} numberOfLines={1}>
-                      {item.brand} • {item.category}
-                    </Text>
-                    <View style={styles.metaRow}>
-                      <Text style={styles.metaText}>
-                        Purchased: {formatReadableDate(item.purchaseDate)}
-                      </Text>
-                      <Text style={styles.metaText}>
-                        {formatCurrency(item.purchasePrice, item.currency, user?.privacyHideAmounts)}
-                      </Text>
+            return (
+              <Pressable
+                onPress={() => router.push(`/products/${item.id}`)}
+                style={({ pressed }) => pressed && styles.pressed}
+              >
+                <AppCard noPadding style={styles.productCard}>
+                  <View style={styles.cardInner}>
+                    <View style={[styles.statusStrip, { backgroundColor: accent }]} />
+                    <View style={styles.cardBody}>
+                      <View style={styles.cardTop}>
+                        {item.productImageUrl ? (
+                          <AuthImage uri={item.productImageUrl} style={styles.thumb} />
+                        ) : (
+                          <View style={styles.thumbPlaceholder}>
+                            <MaterialCommunityIcons
+                              name={getCategoryIcon(item.category)}
+                              size={25}
+                              color={Palette.primary}
+                            />
+                          </View>
+                        )}
+
+                        <View style={styles.cardMain}>
+                          <View style={styles.cardTitleRow}>
+                            <Text style={styles.productName} numberOfLines={1}>
+                              {item.productName}
+                            </Text>
+                            <StatusBadge status={item.warrantyMetrics.warrantyStatus} />
+                          </View>
+                          <Text style={styles.brandLine} numberOfLines={1}>
+                            {item.brand} • {item.category}
+                            {item.isOwner === false ? ' • Shared' : ''}
+                          </Text>
+                          <View style={styles.metaRow}>
+                            <Text style={styles.metaText}>
+                              Bought {formatReadableDate(item.purchaseDate)}
+                            </Text>
+                            <Text style={styles.priceText}>
+                              {formatCurrency(item.purchasePrice, item.currency, user?.privacyHideAmounts)}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+
+                      <View style={styles.progressTrack}>
+                        <View
+                          style={[
+                            styles.progressFill,
+                            { width: `${pct}%`, backgroundColor: accent },
+                          ]}
+                        />
+                      </View>
+
+                      <View style={styles.cardBottom}>
+                        <Text style={styles.expiryText}>
+                          Expires {formatReadableDate(item.warrantyEndDate)} (
+                          {item.warrantyMetrics.remainingDays}d left)
+                        </Text>
+                        <View style={[styles.readinessPill, { backgroundColor: scoreBg }]}>
+                          <Text style={[styles.readinessText, { color: scoreFg }]}>
+                            Claim {score}%
+                          </Text>
+                        </View>
+                      </View>
                     </View>
                   </View>
-                </View>
-
-                <View style={styles.cardBottom}>
-                  <Text style={styles.expiryText}>
-                    Expires {formatReadableDate(item.warrantyEndDate)} (
-                    {item.warrantyMetrics.remainingDays}d left)
-                  </Text>
-                  <View style={styles.readinessPill}>
-                    <Text style={styles.readinessText}>
-                      Claim Score: {item.claimReadiness.score}/100
-                    </Text>
-                  </View>
-                </View>
-              </AppCard>
-            </Pressable>
-          )}
+                </AppCard>
+              </Pressable>
+            );
+          }}
         />
       )}
     </View>
@@ -314,16 +409,15 @@ export default function ProductsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Palette.background,
-  },
+  container: { flex: 1, backgroundColor: Palette.background },
+  pressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
   topSection: {
     backgroundColor: Palette.surface,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: Palette.border,
+    ...CardShadow,
   },
   searchRow: {
     flexDirection: 'row',
@@ -336,12 +430,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Palette.background,
     borderRadius: Radii.md,
+    borderWidth: 1,
+    borderColor: Palette.border,
     height: 46,
   },
-  searchInput: {
-    fontSize: 14,
-    minHeight: 0,
-  },
+  searchInput: { fontSize: 14, minHeight: 0 },
   addBtn: {
     width: 46,
     height: 46,
@@ -350,84 +443,75 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipRow: {
+  filterRow: {
     paddingHorizontal: Spacing.lg,
     paddingVertical: 4,
     gap: 8,
   },
-  chip: {
-    backgroundColor: Palette.background,
+  statusPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: Radii.pill,
+    backgroundColor: Palette.background,
+    borderWidth: 1,
+    borderColor: Palette.border,
   },
-  chipSelected: {
-    backgroundColor: Palette.primaryLight,
+  statusPillActive: {
+    backgroundColor: Palette.primary,
+    borderColor: Palette.primary,
   },
-  chipText: {
-    fontSize: 12,
-    color: Palette.textSecondary,
-  },
-  chipTextSelected: {
-    color: Palette.primary,
-    fontWeight: '700',
-  },
-  sortRow: {
+  statusPillText: { fontSize: 12, fontWeight: '700', color: Palette.textSecondary },
+  statusPillTextActive: { color: '#FFFFFF' },
+  metaFilterRow: {
     paddingHorizontal: Spacing.lg,
     paddingTop: 6,
-    paddingBottom: 4,
+    paddingBottom: 2,
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
   },
-  sortLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Palette.textMuted,
-  },
-  sortPill: {
+  compactPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radii.pill,
     borderWidth: 1,
     borderColor: Palette.border,
+    backgroundColor: Palette.surface,
   },
-  sortPillActive: {
+  compactPillActive: {
     backgroundColor: Palette.primary,
     borderColor: Palette.primary,
   },
-  sortPillText: {
-    fontSize: 12,
-    color: Palette.textSecondary,
-    fontWeight: '500',
+  compactPillText: { fontSize: 11, fontWeight: '600', color: Palette.textSecondary },
+  compactPillTextActive: { color: '#FFFFFF' },
+  categoryPillActive: {
+    backgroundColor: Palette.primaryLight,
+    borderColor: Palette.primaryAccent,
   },
-  sortPillTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-  },
-  errorWrap: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
-  },
-  centerLoader: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  listContent: {
-    padding: Spacing.lg,
-    gap: Spacing.md,
-    paddingBottom: Spacing.xxxl,
-  },
-  productCard: {
-    marginBottom: Spacing.md,
-  },
-  cardTop: {
+  categoryPillTextActive: { color: Palette.primary, fontWeight: '700' },
+  filterDivider: { width: 1, height: 16, backgroundColor: Palette.border, marginHorizontal: 2 },
+  errorWrap: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
+  listContent: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: Spacing.xxxl },
+  resultBar: {
     flexDirection: 'row',
-    gap: Spacing.md,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 2,
   },
+  resultCountText: { fontSize: 12, fontWeight: '700', color: Palette.textMuted, textTransform: 'uppercase' },
+  resetFiltersText: { fontSize: 12, fontWeight: '700', color: Palette.primaryAccent },
+  productCard: { overflow: 'hidden', marginBottom: 2 },
+  cardInner: { flexDirection: 'row' },
+  statusStrip: { width: 4 },
+  cardBody: { flex: 1, padding: Spacing.lg },
+  cardTop: { flexDirection: 'row', gap: Spacing.md },
   thumb: {
     width: 56,
     height: 56,
     borderRadius: Radii.md,
-    backgroundColor: Palette.background,
+    backgroundColor: Palette.surfaceMuted,
   },
   thumbPlaceholder: {
     width: 56,
@@ -437,60 +521,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardMain: {
-    flex: 1,
-  },
+  cardMain: { flex: 1 },
   cardTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
-  productName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Palette.textPrimary,
-    flex: 1,
+  productName: { fontSize: 16, fontWeight: '800', color: Palette.textPrimary, flex: 1 },
+  brandLine: { fontSize: 13, color: Palette.textSecondary, marginTop: 2, marginBottom: 6 },
+  metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  metaText: { fontSize: 12, color: Palette.textMuted },
+  priceText: { fontSize: 13, fontWeight: '800', color: Palette.primary },
+  progressTrack: {
+    height: 4,
+    borderRadius: 99,
+    backgroundColor: Palette.surfaceMuted,
+    marginTop: Spacing.md,
+    overflow: 'hidden',
   },
-  brandLine: {
-    fontSize: 13,
-    color: Palette.textSecondary,
-    marginTop: 2,
-    marginBottom: 6,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  metaText: {
-    fontSize: 12,
-    color: Palette.textMuted,
-  },
+  progressFill: { height: 4, borderRadius: 99 },
   cardBottom: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: Spacing.md,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
+    marginTop: Spacing.sm,
   },
-  expiryText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Palette.primary,
-  },
-  readinessPill: {
-    backgroundColor: Palette.surfaceMuted,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radii.pill,
-  },
-  readinessText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Palette.textSecondary,
-  },
+  expiryText: { fontSize: 12, fontWeight: '600', color: Palette.textSecondary },
+  readinessPill: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: Radii.pill },
+  readinessText: { fontSize: 11, fontWeight: '700' },
 });

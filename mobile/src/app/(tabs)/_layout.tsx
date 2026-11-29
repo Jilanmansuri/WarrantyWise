@@ -1,15 +1,16 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
 import React from 'react';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BrandLogo } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
-import { Palette } from '../../theme/tokens';
+import { CardShadow, Palette, Radii, Spacing } from '../../theme/tokens';
 
 export default function TabsLayout() {
   const { user, isLoading } = useAuth();
   const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 12);
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 10);
 
   if (!isLoading && !user) {
     return <Redirect href="/(auth)/login" />;
@@ -27,8 +28,9 @@ export default function TabsLayout() {
         },
         headerTitleStyle: {
           color: Palette.primary,
-          fontWeight: '700',
+          fontWeight: '800',
           fontSize: 18,
+          letterSpacing: -0.3,
         },
         tabBarActiveTintColor: Palette.primary,
         tabBarInactiveTintColor: Palette.textMuted,
@@ -36,24 +38,31 @@ export default function TabsLayout() {
           backgroundColor: Palette.surface,
           borderTopColor: Palette.border,
           borderTopWidth: 1,
-          height: 60 + bottomInset,
+          height: 64 + bottomInset,
           paddingBottom: bottomInset + 4,
           paddingTop: 6,
+          ...CardShadow,
         },
         tabBarLabelStyle: {
           fontSize: 11,
-          fontWeight: '600',
+          fontWeight: '700',
         },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Dashboard',
-          tabBarIcon: ({ color, size }) => (
+          title: 'Home',
+          headerTitle: () => (
+            <View style={styles.brandTitleRow}>
+              <BrandLogo size={28} framed />
+              <Text style={styles.brandTitleText}>WarrantyWise</Text>
+            </View>
+          ),
+          tabBarIcon: ({ color, focused }) => (
             <MaterialCommunityIcons
-              name="view-dashboard-outline"
-              size={size}
+              name={focused ? 'view-dashboard' : 'view-dashboard-outline'}
+              size={22}
               color={color as string}
             />
           ),
@@ -63,8 +72,8 @@ export default function TabsLayout() {
         name="products"
         options={{
           title: 'Products',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="devices" size={size} color={color as string} />
+          tabBarIcon: ({ color }) => (
+            <MaterialCommunityIcons name="devices" size={22} color={color as string} />
           ),
         }}
       />
@@ -72,8 +81,11 @@ export default function TabsLayout() {
         name="scan"
         options={{
           title: 'Scan',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="line-scan" size={size} color={color as string} />
+          headerTitle: 'Smart Scanner',
+          tabBarIcon: ({ focused }) => (
+            <View style={[styles.scanFab, focused && styles.scanFabActive]}>
+              <MaterialCommunityIcons name="line-scan" size={22} color="#FFFFFF" />
+            </View>
           ),
         }}
       />
@@ -81,8 +93,13 @@ export default function TabsLayout() {
         name="vault"
         options={{
           title: 'Vault',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="folder-lock-outline" size={size} color={color as string} />
+          headerTitle: 'Document Vault',
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialCommunityIcons
+              name={focused ? 'folder-lock' : 'folder-lock-outline'}
+              size={22}
+              color={color as string}
+            />
           ),
         }}
       />
@@ -90,11 +107,42 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="account-circle-outline" size={size} color={color as string} />
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialCommunityIcons
+              name={focused ? 'account-circle' : 'account-circle-outline'}
+              size={22}
+              color={color as string}
+            />
           ),
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  brandTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  brandTitleText: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Palette.primary,
+    letterSpacing: -0.4,
+  },
+  scanFab: {
+    width: 44,
+    height: 36,
+    borderRadius: Radii.pill,
+    backgroundColor: Palette.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -2,
+    ...CardShadow,
+  },
+  scanFabActive: {
+    backgroundColor: Palette.primaryAccent,
+  },
+});

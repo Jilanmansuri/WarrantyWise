@@ -315,76 +315,93 @@ export default function InvoiceAndQrScannerScreen() {
       />
 
       {scanMode === 'qr' ? (
-        <AppCard>
+        <AppCard style={styles.qrHeroCard}>
+          <View style={styles.qrIconCircle}>
+            <MaterialCommunityIcons name="qrcode-scan" size={34} color={Palette.primary} />
+          </View>
           <Text style={styles.heading}>Scan QR Product Identity</Text>
-          <Text style={styles.sub}>
-            Scan a WarrantyWise product QR code to view its verified identity, warranty status, and
-            repair history (requires account authorization).
+          <Text style={[styles.sub, { textAlign: 'center' }]}>
+            Scan a WarrantyWise product QR code to view verified coverage, serial metadata, and
+            repair timeline.
           </Text>
           <Button
             mode="contained"
             icon="qrcode-scan"
             buttonColor={Palette.primary}
             onPress={handleOpenQrScanner}
-            style={{ marginTop: Spacing.lg, borderRadius: Radii.md }}
+            style={{ marginTop: Spacing.lg, borderRadius: Radii.md, width: '100%' }}
             contentStyle={{ height: 48 }}
           >
             Open QR Camera Scanner
           </Button>
 
-          <Text style={[styles.fieldLabel, { marginTop: Spacing.xl }]}>Or enter QR Token manually</Text>
-          <FormInput
-            label="QR Token (e.g. WW-...)"
-            value={manualQrToken}
-            onChangeText={setManualQrToken}
-            autoCapitalize="none"
-          />
-          <Button
-            mode="outlined"
-            disabled={!manualQrToken.trim()}
-            onPress={() => handleQrBarcodeScanned(manualQrToken)}
-            style={{ borderRadius: Radii.md }}
-          >
-            Look Up Product
-          </Button>
+          <View style={{ width: '100%', marginTop: Spacing.xl }}>
+            <Text style={styles.fieldLabel}>Or enter QR Token manually</Text>
+            <FormInput
+              label="QR Token (e.g. WW-...)"
+              value={manualQrToken}
+              onChangeText={setManualQrToken}
+              autoCapitalize="none"
+            />
+            <Button
+              mode="outlined"
+              disabled={!manualQrToken.trim()}
+              onPress={() => handleQrBarcodeScanned(manualQrToken)}
+              style={{ borderRadius: Radii.md }}
+            >
+              Look Up Product
+            </Button>
+          </View>
         </AppCard>
       ) : (
         <>
           <AppCard>
-            <Text style={styles.heading}>Smart Invoice Scanner</Text>
-            <Text style={styles.sub}>
-              Capture or upload a receipt. OCR extracts candidate dates, price, brand, and warranty
-              terms for your review.
-            </Text>
+            <View style={styles.scanHeaderRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.heading}>Smart Invoice Scanner</Text>
+                <Text style={styles.sub}>
+                  Snap a photo or pick a PDF/image receipt to auto-extract brand, price, and warranty dates.
+                </Text>
+              </View>
+              <View style={styles.ocrPillBadge}>
+                <MaterialCommunityIcons name="text-recognition" size={14} color={Palette.primary} />
+                <Text style={styles.ocrPillText}>OCR</Text>
+              </View>
+            </View>
 
-            <View style={styles.captureButtons}>
-              <Button
-                mode="contained"
-                icon="camera"
-                buttonColor={Palette.primary}
+            <View style={styles.dropzone}>
+              <Pressable
                 onPress={handleOpenCamera}
-                style={styles.flexBtn}
+                style={({ pressed }) => [styles.captureTile, styles.captureTilePrimary, pressed && styles.tilePressed]}
               >
-                Camera
-              </Button>
-              <Button
-                mode="outlined"
-                icon="image-outline"
-                textColor={Palette.primary}
+                <View style={[styles.captureIconCircle, { backgroundColor: '#FFFFFF' }]}>
+                  <MaterialCommunityIcons name="camera" size={22} color={Palette.primary} />
+                </View>
+                <Text style={styles.captureTileTitlePrimary}>Camera</Text>
+                <Text style={styles.captureTileSubPrimary}>Snap receipt</Text>
+              </Pressable>
+
+              <Pressable
                 onPress={handlePickImage}
-                style={styles.flexBtn}
+                style={({ pressed }) => [styles.captureTile, pressed && styles.tilePressed]}
               >
-                Gallery
-              </Button>
-              <Button
-                mode="outlined"
-                icon="file-pdf-box"
-                textColor={Palette.primary}
+                <View style={[styles.captureIconCircle, { backgroundColor: Palette.infoBg }]}>
+                  <MaterialCommunityIcons name="image-outline" size={22} color={Palette.info} />
+                </View>
+                <Text style={styles.captureTileTitle}>Gallery</Text>
+                <Text style={styles.captureTileSub}>Choose photo</Text>
+              </Pressable>
+
+              <Pressable
                 onPress={handlePickPdf}
-                style={styles.flexBtn}
+                style={({ pressed }) => [styles.captureTile, pressed && styles.tilePressed]}
               >
-                PDF
-              </Button>
+                <View style={[styles.captureIconCircle, { backgroundColor: Palette.dangerBg }]}>
+                  <MaterialCommunityIcons name="file-pdf-box" size={22} color={Palette.danger} />
+                </View>
+                <Text style={styles.captureTileTitle}>PDF</Text>
+                <Text style={styles.captureTileSub}>Import file</Text>
+              </Pressable>
             </View>
 
             {imageUri ? (
@@ -618,10 +635,67 @@ export default function InvoiceAndQrScannerScreen() {
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 19, fontWeight: '800', color: Palette.textPrimary },
+  heading: { fontSize: 19, fontWeight: '800', color: Palette.textPrimary, letterSpacing: -0.2 },
   sub: { fontSize: 13, color: Palette.textSecondary, marginTop: 4, lineHeight: 19 },
-  captureButtons: { flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.lg },
-  flexBtn: { flex: 1, borderRadius: Radii.md },
+  scanHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm },
+  ocrPillBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Palette.primaryLight,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Radii.pill,
+  },
+  ocrPillText: { fontSize: 11, fontWeight: '800', color: Palette.primary },
+  dropzone: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.lg,
+    padding: Spacing.sm,
+    borderRadius: Radii.lg,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: '#CBD5E1',
+    backgroundColor: Palette.surfaceMuted,
+  },
+  captureTile: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+    paddingHorizontal: 6,
+    borderRadius: Radii.md,
+    backgroundColor: Palette.surface,
+    borderWidth: 1,
+    borderColor: Palette.border,
+  },
+  captureTilePrimary: {
+    backgroundColor: Palette.primary,
+    borderColor: Palette.primary,
+  },
+  tilePressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  captureIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  captureTileTitlePrimary: { fontSize: 13, fontWeight: '800', color: '#FFFFFF' },
+  captureTileSubPrimary: { fontSize: 10, fontWeight: '600', color: '#DBEAFE', marginTop: 1 },
+  captureTileTitle: { fontSize: 13, fontWeight: '700', color: Palette.textPrimary },
+  captureTileSub: { fontSize: 10, fontWeight: '500', color: Palette.textMuted, marginTop: 1 },
+  qrHeroCard: { alignItems: 'center', paddingVertical: Spacing.xl },
+  qrIconCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: Palette.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.md,
+  },
   previewWrap: { marginTop: Spacing.md, borderRadius: Radii.md, overflow: 'hidden', backgroundColor: Palette.surfaceMuted, borderWidth: 1, borderColor: Palette.border, height: 190 },
   previewImg: { width: '100%', height: '100%' },
   ocrLoading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: Spacing.md, padding: Spacing.md, backgroundColor: Palette.primaryLight, borderRadius: Radii.md },

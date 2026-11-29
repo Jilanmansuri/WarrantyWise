@@ -1,8 +1,9 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Animated,
+  Easing,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -13,7 +14,7 @@ import {
 } from 'react-native';
 import { Button, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppCard, ErrorBanner } from '../../components/ui/Common';
+import { AppCard, BrandLogo, ErrorBanner } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { applyCustomApiUrl, discoverWorkingApiUrl, resolveApiBaseUrl } from '../../services/api';
 import { Palette, Radii, Spacing } from '../../theme/tokens';
@@ -30,6 +31,25 @@ export default function LoginScreen() {
   const [serverInput, setServerInput] = useState('');
   const [currentApiUrl, setCurrentApiUrl] = useState('');
   const [scanningServer, setScanningServer] = useState(false);
+  const [headerOpacity] = useState(() => new Animated.Value(0));
+  const [headerScale] = useState(() => new Animated.Value(0.92));
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(headerOpacity, {
+        toValue: 1,
+        duration: 400,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.spring(headerScale, {
+        toValue: 1,
+        tension: 70,
+        friction: 8,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [headerOpacity, headerScale]);
 
   useEffect(() => {
     void discoverWorkingApiUrl()
@@ -101,15 +121,20 @@ export default function LoginScreen() {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.header}>
-            <View style={styles.logoBox}>
-              <MaterialCommunityIcons name="shield-check" size={38} color="#FFFFFF" />
+          <Animated.View
+            style={[
+              styles.header,
+              { opacity: headerOpacity, transform: [{ scale: headerScale }] },
+            ]}
+          >
+            <View style={styles.logoWrap}>
+              <BrandLogo size={76} framed />
             </View>
             <Text style={styles.title}>Welcome back</Text>
             <Text style={styles.subtitle}>
               Sign in to manage your product warranties, invoices, and repairs.
             </Text>
-          </View>
+          </Animated.View>
 
           <AppCard>
             {error ? <ErrorBanner message={error} /> : null}
@@ -251,13 +276,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Spacing.xxl,
   },
-  logoBox: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
-    backgroundColor: Palette.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+  logoWrap: {
     marginBottom: Spacing.md,
   },
   title: {

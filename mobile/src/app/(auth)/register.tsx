@@ -6,10 +6,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  View,
 } from 'react-native';
 import { Button, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppCard, ErrorBanner } from '../../components/ui/Common';
+import { AppCard, BrandLogo, ErrorBanner } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { Palette, Radii, Spacing } from '../../theme/tokens';
 
@@ -63,10 +64,15 @@ export default function RegisterScreen() {
         style={styles.flex}
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <Text style={styles.heading}>Set up your WarrantyWise vault</Text>
-          <Text style={styles.sub}>
-            Your products, invoices, and repair records stay private to your account.
-          </Text>
+          <View style={styles.brandHeader}>
+            <BrandLogo size={52} framed />
+            <View style={styles.brandTextCol}>
+              <Text style={styles.heading}>Set up your WarrantyWise vault</Text>
+              <Text style={styles.sub}>
+                Your products, invoices, and repair records stay private to your account.
+              </Text>
+            </View>
+          </View>
 
           <AppCard>
             {error ? <ErrorBanner message={error} /> : null}
@@ -161,17 +167,25 @@ const styles = StyleSheet.create({
   scroll: {
     padding: Spacing.xl,
   },
+  brandHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginBottom: Spacing.xl,
+  },
+  brandTextCol: {
+    flex: 1,
+  },
   heading: {
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '800',
     color: Palette.textPrimary,
   },
   sub: {
-    fontSize: 14,
+    fontSize: 13,
     color: Palette.textSecondary,
     marginTop: 4,
-    marginBottom: Spacing.xl,
-    lineHeight: 20,
+    lineHeight: 19,
   },
   input: {
     marginBottom: Spacing.md,

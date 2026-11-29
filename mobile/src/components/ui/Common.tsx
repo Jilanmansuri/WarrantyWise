@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { Button, TextInput, TextInputProps } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Rect } from 'react-native-svg';
+import Svg, { ClipPath, Defs, LinearGradient, Path, Polyline, Rect, Stop } from 'react-native-svg';
 import { useOffline } from '../../context/OfflineContext';
 import { resolveApiBaseUrl } from '../../services/api';
 import { getAuthToken } from '../../services/storage';
@@ -63,9 +63,48 @@ function getStatusColors(status: string): { bg: string; text: string } {
 export function StatusBadge({ status }: { status: WarrantyStatus | RepairStatus | string }) {
   const colors = getStatusColors(status);
   return (
-    <View style={[styles.badge, { backgroundColor: colors.bg }]}>
+    <View style={[styles.badge, { backgroundColor: colors.bg, borderColor: `${colors.text}22` }]}>
       <View style={[styles.dot, { backgroundColor: colors.text }]} />
       <Text style={[styles.badgeLabel, { color: colors.text }]}>{status}</Text>
+    </View>
+  );
+}
+
+/** Maps a product category label to a fitting MaterialCommunityIcons glyph name. */
+export function getCategoryIcon(category?: string): keyof typeof MaterialCommunityIcons.glyphMap {
+  const normalized = (category || '').toLowerCase();
+  if (normalized.includes('laptop') || normalized.includes('computer')) return 'laptop';
+  if (normalized.includes('phone') || normalized.includes('mobile') || normalized.includes('tablet')) {
+    return 'cellphone';
+  }
+  if (normalized.includes('tv') || normalized.includes('audio') || normalized.includes('headphone')) {
+    return 'television';
+  }
+  if (normalized.includes('kitchen') || normalized.includes('appliance')) return 'fridge-outline';
+  if (normalized.includes('camera')) return 'camera-outline';
+  if (normalized.includes('watch') || normalized.includes('wearable')) return 'watch-variant';
+  if (normalized.includes('furniture') || normalized.includes('home')) return 'sofa-outline';
+  if (normalized.includes('automotive') || normalized.includes('vehicle')) return 'car-outline';
+  return 'devices';
+}
+
+export function SectionHeader({
+  title,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionHeaderTitle}>{title}</Text>
+      {actionLabel && onAction ? (
+        <Pressable onPress={onAction} hitSlop={8}>
+          <Text style={styles.sectionHeaderAction}>{actionLabel}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -91,8 +130,11 @@ export function StatCard({
       disabled={!onPress}
       style={({ pressed }) => [styles.statCard, pressed && onPress && styles.pressed]}
     >
-      <View style={[styles.statIconWrap, { backgroundColor: accentBg }]}>
-        <MaterialCommunityIcons name={icon} size={20} color={accentColor} />
+      <View style={styles.statTopRow}>
+        <View style={[styles.statIconWrap, { backgroundColor: accentBg }]}>
+          <MaterialCommunityIcons name={icon} size={20} color={accentColor} />
+        </View>
+        {onPress ? <MaterialCommunityIcons name="chevron-right" size={16} color={Palette.textMuted} /> : null}
       </View>
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel} numberOfLines={1}>
@@ -117,8 +159,10 @@ export function EmptyState({
 }) {
   return (
     <View style={styles.emptyContainer}>
-      <View style={styles.emptyIconCircle}>
-        <MaterialCommunityIcons name={icon} size={34} color={Palette.primary} />
+      <View style={styles.emptyHalo}>
+        <View style={styles.emptyIconCircle}>
+          <MaterialCommunityIcons name={icon} size={32} color={Palette.primary} />
+        </View>
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptySubtitle}>{subtitle}</Text>
@@ -128,6 +172,7 @@ export function EmptyState({
           onPress={onAction}
           style={styles.emptyBtn}
           buttonColor={Palette.primary}
+          contentStyle={{ paddingHorizontal: Spacing.md }}
         >
           {actionLabel}
         </Button>
@@ -338,6 +383,79 @@ export function CostBreakdownChart({
   );
 }
 
+const OUTER_SHIELD_PATH =
+  'M50 13.9 C61.0 15.7 72.9 21.0 81.7 24.5 C82.6 34.6 82.6 42.1 81.7 49.1 C79.9 65.8 68.5 79.9 50 87.8 C31.5 79.9 20.1 65.8 18.3 49.1 C17.4 42.1 17.4 34.6 18.3 24.5 C27.1 21.0 39.0 15.7 50 13.9 Z';
+const INNER_SHIELD_PATH =
+  'M50 22.6 C58.4 23.9 67.4 27.9 74.1 30.6 C74.7 38.3 74.7 44.0 74.1 49.3 C72.7 62.0 64.0 72.7 50 78.8 C36.0 72.7 27.3 62.0 25.9 49.3 C25.3 44.0 25.3 38.3 25.9 30.6 C32.6 27.9 41.6 23.9 50 22.6 Z';
+
+/** Vector WarrantyWise protection shield emblem matching app icon and splash artwork. */
+export function BrandLogo({
+  size = 64,
+  framed = false,
+}: {
+  size?: number;
+  framed?: boolean;
+}) {
+  const uid = React.useId().replace(/:/g, '');
+  const gradId = `wwInnerGrad_${uid}`;
+  const bgGradId = `wwFrameGrad_${uid}`;
+  const clipId = `wwFacetClip_${uid}`;
+
+  return (
+    <View
+      style={
+        framed
+          ? {
+              width: size,
+              height: size,
+              borderRadius: Math.round(size * 0.27),
+              overflow: 'hidden',
+              alignItems: 'center',
+              justifyContent: 'center',
+              ...CardShadow,
+            }
+          : { width: size, height: size, alignItems: 'center', justifyContent: 'center' }
+      }
+    >
+      <Svg width={size} height={size} viewBox="0 0 100 100">
+        <Defs>
+          <LinearGradient id={bgGradId} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor="#153880" />
+            <Stop offset="1" stopColor="#0A1B42" />
+          </LinearGradient>
+          <LinearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#1D4ED8" />
+            <Stop offset="1" stopColor="#0B1F4A" />
+          </LinearGradient>
+          <ClipPath id={clipId}>
+            <Path d={INNER_SHIELD_PATH} />
+          </ClipPath>
+        </Defs>
+        {framed ? <Rect x={0} y={0} width={100} height={100} rx={27} fill={`url(#${bgGradId})`} /> : null}
+        <Path d={OUTER_SHIELD_PATH} fill="#FFFFFF" />
+        <Path d={INNER_SHIELD_PATH} fill={`url(#${gradId})`} />
+        <Rect x={0} y={0} width={50} height={100} fill="rgba(147,197,253,0.12)" clipPath={`url(#${clipId})`} />
+        <Polyline
+          points="37.2,51.3 46.9,61.4 65.0,40.8"
+          fill="none"
+          stroke="#34D399"
+          strokeWidth={7.7}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <Polyline
+          points="37.2,51.3 46.9,61.4 65.0,40.8"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth={3.3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Palette.surface,
@@ -352,12 +470,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.xs,
+    paddingVertical: 4,
     borderRadius: Radii.pill,
-    gap: 6,
+    borderWidth: 1,
+    gap: 5,
   },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  badgeLabel: { fontSize: 12, fontWeight: '600' },
+  badgeLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.2 },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: Spacing.xl,
+    marginBottom: Spacing.sm,
+  },
+  sectionHeaderTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: Palette.textPrimary,
+    letterSpacing: -0.2,
+  },
+  sectionHeaderAction: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Palette.primaryAccent,
+  },
   statCard: {
     flex: 1,
     minWidth: '47%',
@@ -368,17 +505,22 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     ...CardShadow,
   },
-  pressed: { opacity: 0.85 },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
+  statTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.sm,
+  },
   statIconWrap: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: Radii.md,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.sm,
   },
-  statValue: { fontSize: 24, fontWeight: '700', color: Palette.textPrimary, marginBottom: 2 },
-  statLabel: { fontSize: 13, fontWeight: '500', color: Palette.textSecondary },
+  statValue: { fontSize: 25, fontWeight: '800', color: Palette.textPrimary, marginBottom: 2, letterSpacing: -0.5 },
+  statLabel: { fontSize: 12, fontWeight: '600', color: Palette.textSecondary },
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -388,15 +530,24 @@ const styles = StyleSheet.create({
     borderRadius: Radii.lg,
     borderWidth: 1,
     borderColor: Palette.border,
+    ...CardShadow,
   },
-  emptyIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: Palette.primaryLight,
+  emptyHalo: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: `${Palette.primaryLight}88`,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.md,
+  },
+  emptyIconCircle: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: Palette.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyTitle: {
     fontSize: 17,
