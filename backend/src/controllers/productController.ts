@@ -6,12 +6,7 @@ import { AMC } from '../models/AMC';
 import { DocumentModel } from '../models/Document';
 import { FamilyMember } from '../models/FamilyMember';
 import { Maintenance } from '../models/Maintenance';
-import {
-  IProduct,
-  LIFECYCLE_STATUSES,
-  PRODUCT_CATEGORIES,
-  Product,
-} from '../models/Product';
+import { IProduct, LIFECYCLE_STATUSES, PRODUCT_CATEGORIES, Product } from '../models/Product';
 import { ProductEvent } from '../models/ProductEvent';
 import { Repair } from '../models/Repair';
 import { WarrantyClaim } from '../models/WarrantyClaim';
@@ -45,14 +40,12 @@ export const createProductSchema = z.object({
   warrantyDurationMonths: z.coerce.number().int().min(0).max(600),
   warrantyStartDate: z.string().optional(),
   warrantyEndDate: z.string().optional(),
-  // Extended warranty
   extendedWarrantyProvider: z.string().trim().max(120).optional(),
   extendedWarrantyMonths: z.coerce.number().int().min(0).max(600).optional(),
   extendedWarrantyCost: z.coerce.number().min(0).optional(),
   extendedWarrantyStartDate: z.string().optional(),
   extendedWarrantyEndDate: z.string().optional(),
   extendedWarrantyNotes: z.string().trim().max(1000).optional(),
-  // Transfer & Lifecycle
   warrantyTransferable: z.boolean().optional(),
   transferredToName: z.string().trim().max(100).optional(),
   transferredToEmail: z.string().trim().email().or(z.literal('')).optional(),
@@ -64,13 +57,10 @@ export const createProductSchema = z.object({
   disposalDate: z.string().optional(),
   disposalMethod: z.string().trim().max(120).optional(),
   disposalNotes: z.string().trim().max(1000).optional(),
-  // Family Vault
   familyMemberId: z.string().trim().optional().nullable(),
   sharedWithFamily: z.boolean().optional(),
-  // Offline sync
   clientMutationId: z.string().trim().max(100).optional(),
   version: z.coerce.number().int().optional(),
-  // Attachments & Notes
   productImageUrl: z.string().trim().optional(),
   productImageDocumentId: z.string().trim().optional(),
   invoiceDocumentId: z.string().trim().optional(),
@@ -79,28 +69,46 @@ export const createProductSchema = z.object({
 
 export const updateProductSchema = createProductSchema.partial();
 
+const DIRECT_UPDATE_FIELDS = [
+  'productName',
+  'brand',
+  'modelNumber',
+  'serialNumber',
+  'category',
+  'purchasePrice',
+  'currency',
+  'sellerName',
+  'invoiceNumber',
+  'additionalNotes',
+  'productImageUrl',
+  'extendedWarrantyProvider',
+  'extendedWarrantyCost',
+  'extendedWarrantyNotes',
+  'warrantyTransferable',
+  'transferredToName',
+  'lifecycleStatus',
+  'resalePrice',
+  'resaleBuyerName',
+  'disposalMethod',
+  'disposalNotes',
+] as const;
+
 export function maskSerialNumber(serial?: string): string {
-  if (!serial || !serial.trim()) return '';
-  const trimmed = serial.trim();
-  if (trimmed.length <= 4) return '••••';
-  return `${'•'.repeat(trimmed.length - 4)}${trimmed.slice(-4)}`;
+  const trimmed = serial?.trim();
+  if (!trimmed) return '';
+  return trimmed.length <= 4 ? '••••' : `${'•'.repeat(trimmed.length - 4)}${trimmed.slice(-4)}`;
 }
 
 export function serializeProduct(
   product: IProduct,
   options?: { hasLinkedPurchaseInvoiceDoc?: boolean }
 ) {
-  const metrics = computeWarrantyMetrics(
+  const warrantyMetrics = computeWarrantyMetrics(
     product.warrantyStartDate,
     product.warrantyEndDate,
     new Date(),
     product.extendedWarrantyStartDate,
     product.extendedWarrantyEndDate
-  );
-  const claimReadiness = evaluateClaimReadiness(
-    product,
-    metrics,
-    Boolean(options?.hasLinkedPurchaseInvoiceDoc)
   );
 
   return {
@@ -145,8 +153,12 @@ export function serializeProduct(
     productImageDocumentId: product.productImageDocumentId?.toString(),
     invoiceDocumentId: product.invoiceDocumentId?.toString(),
     additionalNotes: product.additionalNotes || '',
-    warrantyMetrics: metrics,
-    claimReadiness,
+    warrantyMetrics,
+    claimReadiness: evaluateClaimReadiness(
+      product,
+      warrantyMetrics,
+      Boolean(options?.hasLinkedPurchaseInvoiceDoc)
+    ),
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
   };
@@ -161,11 +173,7 @@ async function verifyOwnedDocument(docId: string | undefined, userId: string) {
   return doc;
 }
 
-export async function createProduct(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function createProduct(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const body = req.body as z.infer<typeof createProductSchema>;
     const userId = req.userId!;
@@ -188,62 +196,41 @@ export async function createProduct(
       warrantyStartDate: body.warrantyStartDate,
       warrantyEndDate: body.warrantyEndDate,
     });
-
-    const extDates = calculateExtendedWarrantyDates({
+    const ext = calculateExtendedWarrantyDates({
       standardEndDate: dates.warrantyEndDate,
       extendedWarrantyMonths: body.extendedWarrantyMonths,
       extendedWarrantyStartDate: body.extendedWarrantyStartDate,
       extendedWarrantyEndDate: body.extendedWarrantyEndDate,
     });
 
-    if (body.familyMemberId) {
-      const member = await FamilyMember.findOne({ _id: body.familyMemberId, userId });
-      if (!member) {
-        throw new AppError('Referenced family member not found.', 404, 'MEMBER_NOT_FOUND');
-      }
+    if (body.familyMemberId && !(await FamilyMember.exists({ _id: body.familyMemberId, userId }))) {
+      throw new AppError('Referenced family member not found.', 404, 'MEMBER_NOT_FOUND');
     }
 
-    const invoiceDoc = await verifyOwnedDocument(body.invoiceDocumentId, userId);
-    const imageDoc = await verifyOwnedDocument(body.productImageDocumentId, userId);
+    const [invoiceDoc, imageDoc] = await Promise.all([
+      verifyOwnedDocument(body.invoiceDocumentId, userId),
+      verifyOwnedDocument(body.productImageDocumentId, userId),
+    ]);
 
     const product = await Product.create({
+      ...body,
       userId,
-      productName: body.productName,
-      brand: body.brand,
-      modelNumber: body.modelNumber,
-      serialNumber: body.serialNumber,
-      category: body.category,
       purchaseDate: dates.purchaseDate,
-      purchasePrice: body.purchasePrice,
-      currency: body.currency || 'USD',
-      sellerName: body.sellerName,
-      invoiceNumber: body.invoiceNumber,
-      warrantyDurationMonths: dates.warrantyDurationMonths,
       warrantyStartDate: dates.warrantyStartDate,
       warrantyEndDate: dates.warrantyEndDate,
-      extendedWarrantyProvider: body.extendedWarrantyProvider,
-      extendedWarrantyMonths: extDates.extendedWarrantyMonths,
-      extendedWarrantyCost: body.extendedWarrantyCost,
-      extendedWarrantyStartDate: extDates.extendedWarrantyStartDate,
-      extendedWarrantyEndDate: extDates.extendedWarrantyEndDate,
-      extendedWarrantyNotes: body.extendedWarrantyNotes,
-      warrantyTransferable: Boolean(body.warrantyTransferable),
+      extendedWarrantyMonths: ext.extendedWarrantyMonths,
+      extendedWarrantyStartDate: ext.extendedWarrantyStartDate,
+      extendedWarrantyEndDate: ext.extendedWarrantyEndDate,
       familyMemberId: body.familyMemberId || undefined,
       sharedWithFamily: Boolean(body.sharedWithFamily && body.familyMemberId),
-      lifecycleStatus: body.lifecycleStatus || 'Active',
-      clientMutationId: body.clientMutationId,
       productImageUrl: body.productImageUrl || imageDoc?.url,
       productImageDocumentId: imageDoc?._id,
       invoiceDocumentId: invoiceDoc?._id,
-      additionalNotes: body.additionalNotes,
     });
 
-    const docIdsToLink = [invoiceDoc?._id, imageDoc?._id].filter(Boolean);
-    if (docIdsToLink.length > 0) {
-      await DocumentModel.updateMany(
-        { _id: { $in: docIdsToLink }, userId },
-        { $set: { productId: product._id } }
-      );
+    const docIds = [invoiceDoc?._id, imageDoc?._id].filter(Boolean);
+    if (docIds.length) {
+      await DocumentModel.updateMany({ _id: { $in: docIds }, userId }, { $set: { productId: product._id } });
     }
 
     await recordProductEvent({
@@ -265,28 +252,17 @@ export async function createProduct(
   }
 }
 
-export async function getProducts(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function getProducts(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const userId = req.userId!;
     const { search, category, status, familyMemberId, sort = 'purchaseDate_desc' } =
       req.query as Record<string, string>;
 
     const filter: Record<string, unknown> = { userId };
-
-    if (category && category !== 'All') {
-      filter.category = category;
-    }
-    if (familyMemberId && familyMemberId !== 'All') {
-      filter.familyMemberId = familyMemberId;
-    }
-
-    if (search && search.trim().length > 0) {
-      const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const regex = new RegExp(escaped, 'i');
+    if (category && category !== 'All') filter.category = category;
+    if (familyMemberId && familyMemberId !== 'All') filter.familyMemberId = familyMemberId;
+    if (search?.trim()) {
+      const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$or = [
         { productName: regex },
         { brand: regex },
@@ -305,45 +281,31 @@ export async function getProducts(
     };
 
     const products = await Product.find(filter).sort(sortMap[sort] || sortMap.purchaseDate_desc);
-
-    const productIds = products.map((p) => p._id);
     const invoiceDocs = await DocumentModel.find({
       userId,
-      productId: { $in: productIds },
+      productId: { $in: products.map((p) => p._id) },
       type: 'Purchase Invoice',
     }).select('productId');
-    const invoiceProductIdSet = new Set(invoiceDocs.map((d) => d.productId?.toString()));
+    const invoiceSet = new Set(invoiceDocs.map((d) => d.productId?.toString()));
 
-    let serialized = products.map((product) =>
-      serializeProduct(product, {
-        hasLinkedPurchaseInvoiceDoc: invoiceProductIdSet.has(product._id.toString()),
-      })
+    let data = products.map((p) =>
+      serializeProduct(p, { hasLinkedPurchaseInvoiceDoc: invoiceSet.has(p._id.toString()) })
     );
-
     if (status && status !== 'All') {
-      serialized = serialized.filter((p) => p.warrantyMetrics.warrantyStatus === status);
+      data = data.filter((p) => p.warrantyMetrics.warrantyStatus === status);
     }
 
-    res.json({
-      success: true,
-      data: serialized,
-    });
+    res.json({ success: true, data });
   } catch (err) {
     next(err);
   }
 }
 
-export async function getProductById(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function getProductById(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
-    const userId = req.userId!;
-    const access = await resolveProductAccess(req.params.id, userId);
+    const access = await resolveProductAccess(req.params.id, req.userId!);
     const product = access.product;
 
-    // Backfill qrToken lazily for pre-existing records migrated from earlier schema
     if (!product.qrToken) {
       product.qrToken = `WW-${crypto.randomBytes(12).toString('hex')}`;
       product.qrGeneratedAt = new Date();
@@ -364,20 +326,6 @@ export async function getProductById(
     const hasPurchaseInvoice =
       Boolean(product.invoiceDocumentId) || documents.some((d) => d.type === 'Purchase Invoice');
 
-    const healthScore = computeProductHealthScore({
-      product,
-      repairs,
-      maintenances,
-      claims,
-    });
-
-    const costAnalysis = analyzeProductOwnershipCost({
-      product,
-      repairs,
-      maintenances,
-      amcs,
-    });
-
     res.json({
       success: true,
       data: {
@@ -390,8 +338,8 @@ export async function getProductById(
         maintenances,
         claims,
         lifecycle,
-        healthScore,
-        costAnalysis,
+        healthScore: computeProductHealthScore({ product, repairs, maintenances, claims }),
+        costAnalysis: analyzeProductOwnershipCost({ product, repairs, maintenances, amcs }),
       },
     });
   } catch (err) {
@@ -399,39 +347,30 @@ export async function getProductById(
   }
 }
 
-export async function updateProduct(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function updateProduct(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const userId = req.userId!;
     const body = req.body as z.infer<typeof updateProductSchema>;
     const existing = await Product.findOne({ _id: req.params.id, userId });
-
-    if (!existing) {
-      throw new AppError('Product not found.', 404, 'PRODUCT_NOT_FOUND');
-    }
+    if (!existing) throw new AppError('Product not found.', 404, 'PRODUCT_NOT_FOUND');
 
     if (body.version !== undefined && body.version < existing.version) {
-      throw new AppError(
-        'Sync conflict: this product was updated more recently on the server.',
-        409,
-        'SYNC_CONFLICT',
-        { serverProduct: serializeProduct(existing) }
-      );
+      throw new AppError('Sync conflict: product updated more recently on server.', 409, 'SYNC_CONFLICT', {
+        serverProduct: serializeProduct(existing),
+      });
     }
 
-    const invoiceDoc = await verifyOwnedDocument(body.invoiceDocumentId, userId);
-    const imageDoc = await verifyOwnedDocument(body.productImageDocumentId, userId);
+    const [invoiceDoc, imageDoc] = await Promise.all([
+      verifyOwnedDocument(body.invoiceDocumentId, userId),
+      verifyOwnedDocument(body.productImageDocumentId, userId),
+    ]);
 
-    const needsDateRecalc =
+    if (
       body.purchaseDate !== undefined ||
       body.warrantyDurationMonths !== undefined ||
       body.warrantyStartDate !== undefined ||
-      body.warrantyEndDate !== undefined;
-
-    if (needsDateRecalc) {
+      body.warrantyEndDate !== undefined
+    ) {
       const dates = calculateWarrantyDates({
         purchaseDate: body.purchaseDate ?? existing.purchaseDate,
         warrantyDurationMonths: body.warrantyDurationMonths ?? existing.warrantyDurationMonths,
@@ -439,18 +378,14 @@ export async function updateProduct(
           body.warrantyStartDate ?? (body.purchaseDate ? undefined : existing.warrantyStartDate),
         warrantyEndDate: body.warrantyEndDate,
       });
-      existing.purchaseDate = dates.purchaseDate;
-      existing.warrantyStartDate = dates.warrantyStartDate;
-      existing.warrantyEndDate = dates.warrantyEndDate;
-      existing.warrantyDurationMonths = dates.warrantyDurationMonths;
+      Object.assign(existing, dates);
     }
 
-    const needsExtRecalc =
+    if (
       body.extendedWarrantyMonths !== undefined ||
       body.extendedWarrantyStartDate !== undefined ||
-      body.extendedWarrantyEndDate !== undefined;
-
-    if (needsExtRecalc) {
+      body.extendedWarrantyEndDate !== undefined
+    ) {
       if (body.extendedWarrantyMonths === 0 && !body.extendedWarrantyEndDate) {
         existing.extendedWarrantyMonths = undefined;
         existing.extendedWarrantyStartDate = undefined;
@@ -458,71 +393,39 @@ export async function updateProduct(
       } else {
         const ext = calculateExtendedWarrantyDates({
           standardEndDate: existing.warrantyEndDate,
-          extendedWarrantyMonths:
-            body.extendedWarrantyMonths ?? existing.extendedWarrantyMonths,
+          extendedWarrantyMonths: body.extendedWarrantyMonths ?? existing.extendedWarrantyMonths,
           extendedWarrantyStartDate:
             body.extendedWarrantyStartDate ?? existing.extendedWarrantyStartDate,
           extendedWarrantyEndDate: body.extendedWarrantyEndDate,
         });
-        existing.extendedWarrantyMonths = ext.extendedWarrantyMonths;
-        existing.extendedWarrantyStartDate = ext.extendedWarrantyStartDate;
-        existing.extendedWarrantyEndDate = ext.extendedWarrantyEndDate;
+        Object.assign(existing, ext);
       }
     }
 
-    if (body.productName !== undefined) existing.productName = body.productName;
-    if (body.brand !== undefined) existing.brand = body.brand;
-    if (body.modelNumber !== undefined) existing.modelNumber = body.modelNumber;
-    if (body.serialNumber !== undefined) existing.serialNumber = body.serialNumber;
-    if (body.category !== undefined) existing.category = body.category;
-    if (body.purchasePrice !== undefined) existing.purchasePrice = body.purchasePrice;
-    if (body.currency !== undefined) existing.currency = body.currency;
-    if (body.sellerName !== undefined) existing.sellerName = body.sellerName;
-    if (body.invoiceNumber !== undefined) existing.invoiceNumber = body.invoiceNumber;
-    if (body.additionalNotes !== undefined) existing.additionalNotes = body.additionalNotes;
-    if (body.productImageUrl !== undefined) existing.productImageUrl = body.productImageUrl;
+    for (const key of DIRECT_UPDATE_FIELDS) {
+      if (body[key] !== undefined) {
+        (existing as unknown as Record<string, unknown>)[key] = body[key];
+      }
+    }
 
-    if (body.extendedWarrantyProvider !== undefined) {
-      existing.extendedWarrantyProvider = body.extendedWarrantyProvider;
-    }
-    if (body.extendedWarrantyCost !== undefined) {
-      existing.extendedWarrantyCost = body.extendedWarrantyCost;
-    }
-    if (body.extendedWarrantyNotes !== undefined) {
-      existing.extendedWarrantyNotes = body.extendedWarrantyNotes;
-    }
-    if (body.warrantyTransferable !== undefined) {
-      existing.warrantyTransferable = body.warrantyTransferable;
-    }
-    if (body.transferredToName !== undefined) {
-      existing.transferredToName = body.transferredToName;
-    }
+    const prevLifecycle = existing.lifecycleStatus;
     if (body.transferredToEmail !== undefined) {
       existing.transferredToEmail = body.transferredToEmail || undefined;
     }
     if (body.transferredAt !== undefined) {
       existing.transferredAt = body.transferredAt ? toUtcDateOnly(body.transferredAt) : undefined;
     }
-
-    const prevLifecycle = existing.lifecycleStatus;
-    if (body.lifecycleStatus !== undefined) existing.lifecycleStatus = body.lifecycleStatus;
-    if (body.resalePrice !== undefined) existing.resalePrice = body.resalePrice;
     if (body.resaleDate !== undefined) {
       existing.resaleDate = body.resaleDate ? toUtcDateOnly(body.resaleDate) : undefined;
     }
-    if (body.resaleBuyerName !== undefined) existing.resaleBuyerName = body.resaleBuyerName;
     if (body.disposalDate !== undefined) {
       existing.disposalDate = body.disposalDate ? toUtcDateOnly(body.disposalDate) : undefined;
     }
-    if (body.disposalMethod !== undefined) existing.disposalMethod = body.disposalMethod;
-    if (body.disposalNotes !== undefined) existing.disposalNotes = body.disposalNotes;
 
     if (body.familyMemberId !== undefined) {
       if (body.familyMemberId) {
         const member = await FamilyMember.findOne({ _id: body.familyMemberId, userId });
-        if (!member) {
-          throw new AppError('Family member not found.', 404, 'MEMBER_NOT_FOUND');
-        }
+        if (!member) throw new AppError('Family member not found.', 404, 'MEMBER_NOT_FOUND');
         existing.familyMemberId = member._id;
       } else {
         existing.familyMemberId = undefined;
@@ -573,11 +476,7 @@ export async function updateProduct(
 
     const hasPurchaseInvoice = Boolean(
       existing.invoiceDocumentId ||
-        (await DocumentModel.exists({
-          userId,
-          productId: existing._id,
-          type: 'Purchase Invoice',
-        }))
+        (await DocumentModel.exists({ userId, productId: existing._id, type: 'Purchase Invoice' }))
     );
 
     res.json({
@@ -589,23 +488,16 @@ export async function updateProduct(
   }
 }
 
-export async function deleteProduct(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function deleteProduct(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const userId = req.userId!;
     const product = await Product.findOne({ _id: req.params.id, userId });
-
-    if (!product) {
-      throw new AppError('Product not found.', 404, 'PRODUCT_NOT_FOUND');
-    }
+    if (!product) throw new AppError('Product not found.', 404, 'PRODUCT_NOT_FOUND');
 
     const linkedDocs = await DocumentModel.find({ userId, productId: product._id });
-    for (const doc of linkedDocs) {
-      await deleteFileFromStorage(doc.storageProvider, doc.publicId, doc.resourceType);
-    }
+    await Promise.all(
+      linkedDocs.map((doc) => deleteFileFromStorage(doc.storageProvider, doc.publicId, doc.resourceType))
+    );
 
     await Promise.all([
       Repair.deleteMany({ userId, productId: product._id }),
@@ -617,34 +509,22 @@ export async function deleteProduct(
       Product.deleteOne({ _id: product._id, userId }),
     ]);
 
-    res.json({
-      success: true,
-      data: { message: 'Product and associated records deleted.' },
-    });
+    res.json({ success: true, data: { message: 'Product and associated records deleted.' } });
   } catch (err) {
     next(err);
   }
 }
 
-export async function getProductLifecycle(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function getProductLifecycle(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const access = await resolveProductAccess(req.params.id, req.userId!);
-    const timeline = await buildProductLifecycleTimeline(access.product);
-    res.json({ success: true, data: timeline });
+    res.json({ success: true, data: await buildProductLifecycleTimeline(access.product) });
   } catch (err) {
     next(err);
   }
 }
 
-export async function getProductCostAnalysis(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function getProductCostAnalysis(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const access = await resolveProductAccess(req.params.id, req.userId!);
     const product = access.product;
@@ -653,24 +533,16 @@ export async function getProductCostAnalysis(
       Maintenance.find({ productId: product._id }),
       AMC.find({ productId: product._id }),
     ]);
-
-    const analysis = analyzeProductOwnershipCost({
-      product,
-      repairs,
-      maintenances,
-      amcs,
+    res.json({
+      success: true,
+      data: analyzeProductOwnershipCost({ product, repairs, maintenances, amcs }),
     });
-    res.json({ success: true, data: analysis });
   } catch (err) {
     next(err);
   }
 }
 
-export async function getProductHealthScore(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function getProductHealthScore(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const access = await resolveProductAccess(req.params.id, req.userId!);
     const product = access.product;
@@ -679,28 +551,19 @@ export async function getProductHealthScore(
       Maintenance.find({ productId: product._id }),
       WarrantyClaim.find({ productId: product._id }),
     ]);
-
-    const report = computeProductHealthScore({
-      product,
-      repairs,
-      maintenances,
-      claims,
+    res.json({
+      success: true,
+      data: computeProductHealthScore({ product, repairs, maintenances, claims }),
     });
-    res.json({ success: true, data: report });
   } catch (err) {
     next(err);
   }
 }
 
-export async function getResaleSummary(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function getResaleSummary(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const access = await resolveProductAccess(req.params.id, req.userId!);
     const product = access.product;
-
     const [repairs, maintenances, documents] = await Promise.all([
       Repair.find({ productId: product._id }).sort({ repairDate: -1 }),
       Maintenance.find({ productId: product._id }),
@@ -709,14 +572,14 @@ export async function getResaleSummary(
         : Promise.resolve([]),
     ]);
 
-    const metrics = computeWarrantyMetrics(
+    const warrantyMetrics = computeWarrantyMetrics(
       product.warrantyStartDate,
       product.warrantyEndDate,
       new Date(),
       product.extendedWarrantyStartDate,
       product.extendedWarrantyEndDate
     );
-    const ageDays = Math.max(0, diffCalendarDays(product.purchaseDate, new Date()));
+    const productAgeDays = Math.max(0, diffCalendarDays(product.purchaseDate, new Date()));
 
     res.json({
       success: true,
@@ -735,9 +598,9 @@ export async function getResaleSummary(
           warrantyTransferable: Boolean(product.warrantyTransferable),
           lifecycleStatus: product.lifecycleStatus,
         },
-        productAgeDays: ageDays,
-        productAgeMonths: Math.floor(ageDays / 30.44),
-        warrantyMetrics: metrics,
+        productAgeDays,
+        productAgeMonths: Math.floor(productAgeDays / 30.44),
+        warrantyMetrics,
         repairs,
         maintenances,
         attachedInvoices: documents,
@@ -750,54 +613,30 @@ export async function getResaleSummary(
   }
 }
 
-export async function regenerateQrToken(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function regenerateQrToken(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const product = await Product.findOne({ _id: req.params.id, userId: req.userId! });
-    if (!product) {
-      throw new AppError('Product not found.', 404, 'PRODUCT_NOT_FOUND');
-    }
+    if (!product) throw new AppError('Product not found.', 404, 'PRODUCT_NOT_FOUND');
 
     product.qrToken = `WW-${crypto.randomBytes(12).toString('hex')}`;
     product.qrGeneratedAt = new Date();
     await product.save();
 
-    res.json({
-      success: true,
-      data: {
-        qrToken: product.qrToken,
-        qrGeneratedAt: product.qrGeneratedAt,
-      },
-    });
+    res.json({ success: true, data: { qrToken: product.qrToken, qrGeneratedAt: product.qrGeneratedAt } });
   } catch (err) {
     next(err);
   }
 }
 
-export async function lookupProductByQrToken(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function lookupProductByQrToken(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
-    const userId = req.userId!;
-    const { qrToken } = req.params;
-    const product = await Product.findOne({ qrToken });
+    const product = await Product.findOne({ qrToken: req.params.qrToken });
+    if (!product) throw new AppError('QR Product Identity not found.', 404, 'QR_NOT_FOUND');
 
-    if (!product) {
-      throw new AppError('QR Product Identity not found.', 404, 'QR_NOT_FOUND');
-    }
-
-    // Enforce authorization: only owner or explicitly shared family member
-    await resolveProductAccess(product._id.toString(), userId);
-
+    await resolveProductAccess(product._id.toString(), req.userId!);
     const repairs = await Repair.find({ productId: product._id })
       .select('repairDate problemDescription repairCenter repairStatus')
       .sort({ repairDate: -1 });
-
     const metrics = computeWarrantyMetrics(
       product.warrantyStartDate,
       product.warrantyEndDate,
@@ -806,7 +645,6 @@ export async function lookupProductByQrToken(
       product.extendedWarrantyEndDate
     );
 
-    // Strictly omit private invoices, purchase prices, and owner PII
     res.json({
       success: true,
       data: {

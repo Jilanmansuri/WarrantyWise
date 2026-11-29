@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware';
 import apiRouter from './routes';
+import { getLanIpv4Addresses } from './utils';
 
 export function createApp() {
   const app = express();
@@ -18,14 +19,19 @@ export function createApp() {
     app.use(morgan('dev'));
   }
 
-  app.get('/health', (_req, res) => {
+  const sendHealth = (_req: express.Request, res: express.Response) => {
     res.json({
       success: true,
       service: 'warrantywise-api',
       storageProvider: env.storageProvider,
+      port: env.port,
+      hosts: getLanIpv4Addresses(),
       timestamp: new Date().toISOString(),
     });
-  });
+  };
+
+  app.get('/health', sendHealth);
+  app.get('/api/health', sendHealth);
 
   app.use('/api', apiRouter);
 

@@ -8,33 +8,11 @@ import { IWarrantyClaim, WarrantyClaim } from '../models/WarrantyClaim';
 import { diffCalendarDays } from '../utils';
 import { WarrantyMetrics } from './warrantyService';
 
-// --- Claim Readiness Checker ---
-
-export interface ClaimChecklistItem {
-  key:
-    | 'purchase_invoice'
-    | 'serial_number'
-    | 'purchase_date'
-    | 'warranty_active'
-    | 'product_details';
-  label: string;
-  passed: boolean;
-  weight: number;
-  earned: number;
-  recommendation?: string;
-}
-
-export interface ClaimReadinessReport {
-  score: number;
-  level: 'Ready' | 'Needs Attention' | 'Incomplete';
-  checklist: ClaimChecklistItem[];
-  missingItems: string[];
-  recommendations: string[];
-  disclaimer: string;
-}
-
 export const CLAIM_READINESS_DISCLAIMER =
   'This readiness score evaluates completeness of your stored warranty records and does not guarantee manufacturer or seller claim approval.';
+
+export const HEALTH_SCORE_DISCLAIMER =
+  'This Product Health Score is an informational estimate derived from your recorded age, repair, and maintenance history—it is not a professional technical inspection.';
 
 export function evaluateClaimReadiness(
   product: Pick<
@@ -50,15 +28,15 @@ export function evaluateClaimReadiness(
   >,
   metrics: WarrantyMetrics,
   hasLinkedPurchaseInvoiceDoc: boolean
-): ClaimReadinessReport {
+) {
   const hasInvoice = Boolean(product.invoiceDocumentId) || hasLinkedPurchaseInvoiceDoc;
-  const hasSerial = Boolean(product.serialNumber && product.serialNumber.trim().length > 0);
+  const hasSerial = Boolean(product.serialNumber?.trim());
   const hasPurchaseDate = Boolean(product.purchaseDate);
   const isActive = metrics.warrantyStatus === 'Active';
   const isExpiringSoon = metrics.warrantyStatus === 'Expiring Soon';
 
-  const hasModel = Boolean(product.modelNumber && product.modelNumber.trim().length > 0);
-  const hasSeller = Boolean(product.sellerName && product.sellerName.trim().length > 0);
+  const hasModel = Boolean(product.modelNumber?.trim());
+  const hasSeller = Boolean(product.sellerName?.trim());
   const hasPrice = typeof product.purchasePrice === 'number' && product.purchasePrice > 0;
   const detailsCount =
     (product.productName?.trim() ? 1 : 0) +
@@ -66,11 +44,8 @@ export function evaluateClaimReadiness(
     (hasModel ? 1 : 0) +
     (hasSeller ? 1 : 0) +
     (hasPrice ? 1 : 0);
-  const detailsComplete = detailsCount === 5;
-  const detailsEarned = Math.round((detailsCount / 5) * 15);
-  const warrantyEarned = isActive ? 25 : isExpiringSoon ? 18 : 0;
 
-  const checklist: ClaimChecklistItem[] = [
+  const checklist = [
     {
       key: 'purchase_invoice',
       label: 'Purchase invoice uploaded',
@@ -79,7 +54,7 @@ export function evaluateClaimReadiness(
       earned: hasInvoice ? 25 : 0,
       recommendation: hasInvoice
         ? undefined
-        : 'Upload your original purchase invoice or receipt to the Document Vault and link it to this product.',
+        : 'Upload your original purchase invoice to the Document Vault and link it to this product.',
     },
     {
       key: 'serial_number',
@@ -87,9 +62,7 @@ export function evaluateClaimReadiness(
       passed: hasSerial,
       weight: 20,
       earned: hasSerial ? 20 : 0,
-      recommendation: hasSerial
-        ? undefined
-        : 'Add the device serial number (usually found on the box, device label, or system settings).',
+      recommendation: hasSerial ? undefined : 'Add the device serial number from the box or label.',
     },
     {
       key: 'purchase_date',
@@ -97,17 +70,17 @@ export function evaluateClaimReadiness(
       passed: hasPurchaseDate,
       weight: 15,
       earned: hasPurchaseDate ? 15 : 0,
-      recommendation: hasPurchaseDate ? undefined : 'Record the exact purchase date shown on your receipt.',
+      recommendation: hasPurchaseDate ? undefined : 'Record the purchase date shown on your receipt.',
     },
     {
       key: 'warranty_active',
       label: 'Warranty currently active',
       passed: isActive || isExpiringSoon,
       weight: 25,
-      earned: warrantyEarned,
+      earned: isActive ? 25 : isExpiringSoon ? 18 : 0,
       recommendation:
         metrics.warrantyStatus === 'Expired'
-          ? 'This warranty has expired. Check if you purchased an extended protection plan or credit card coverage.'
+          ? 'This warranty has expired. Check if you have an extended protection plan.'
           : isExpiringSoon
             ? `Warranty expires in ${metrics.remainingDays} day(s). Initiate any pending claim promptly.`
             : undefined,
@@ -115,61 +88,37 @@ export function evaluateClaimReadiness(
     {
       key: 'product_details',
       label: 'Product details complete (model, seller, price)',
-      passed: detailsComplete,
+      passed: detailsCount === 5,
       weight: 15,
-      earned: detailsEarned,
-      recommendation: detailsComplete
-        ? undefined
-        : `Complete missing details: ${[
-            !hasModel ? 'model number' : null,
-            !hasSeller ? 'seller name' : null,
-            !hasPrice ? 'purchase price' : null,
-          ]
-            .filter(Boolean)
-            .join(', ')}.`,
+      earned: Math.round((detailsCount / 5) * 15),
+      recommendation:
+        detailsCount === 5
+          ? undefined
+          : `Complete missing details: ${[
+              !hasModel && 'model number',
+              !hasSeller && 'seller name',
+              !hasPrice && 'purchase price',
+            ]
+              .filter(Boolean)
+              .join(', ')}.`,
     },
   ];
 
-  const score = Math.min(100, checklist.reduce((sum, item) => sum + item.earned, 0));
-  const missingItems = checklist.filter((item) => !item.passed).map((item) => item.label);
-  const recommendations = checklist
-    .map((item) => item.recommendation)
-    .filter((rec): rec is string => Boolean(rec));
-  const level: ClaimReadinessReport['level'] =
-    score >= 80 ? 'Ready' : score >= 50 ? 'Needs Attention' : 'Incomplete';
-
+  const score = Math.min(100, checklist.reduce((s, i) => s + i.earned, 0));
   return {
     score,
-    level,
+    level: (score >= 80 ? 'Ready' : score >= 50 ? 'Needs Attention' : 'Incomplete') as
+      | 'Ready'
+      | 'Needs Attention'
+      | 'Incomplete',
     checklist,
-    missingItems,
-    recommendations,
+    missingItems: checklist.filter((i) => !i.passed).map((i) => i.label),
+    recommendations: checklist.map((i) => i.recommendation).filter((r): r is string => Boolean(r)),
     disclaimer: CLAIM_READINESS_DISCLAIMER,
   };
 }
 
-// --- Product Health Score ---
-
-export interface HealthScoreFactor {
-  key: string;
-  label: string;
-  score: number;
-  maxScore: number;
-  summary: string;
-}
-
-export interface ProductHealthReport {
-  score: number;
-  grade: 'Excellent' | 'Good' | 'Fair' | 'Needs Attention';
-  breakdown: HealthScoreFactor[];
-  suggestions: string[];
-  disclaimer: string;
-}
-
-export const HEALTH_SCORE_DISCLAIMER =
-  'This Product Health Score is an informational estimate derived from your recorded age, repair, and maintenance history—it is not a professional technical inspection.';
-
-const EXPECTED_LIFESPAN_YEARS: Record<ProductCategory, number> = {
+const LIFESPAN_YEARS: Record<ProductCategory, number> = {
   Smartphones: 4,
   'Laptops & Computers': 5,
   'Tablets & Wearables': 4,
@@ -186,14 +135,11 @@ export function computeProductHealthScore(params: {
   maintenances: Pick<IMaintenance, 'status' | 'nextServiceDate' | 'history' | 'frequencyMonths'>[];
   claims: Pick<IWarrantyClaim, 'status'>[];
   referenceDate?: Date;
-}): ProductHealthReport {
+}) {
   const now = params.referenceDate || new Date();
-  const ageDays = Math.max(0, diffCalendarDays(params.product.purchaseDate, now));
-  const ageYears = ageDays / 365.25;
-  const expectedYears = EXPECTED_LIFESPAN_YEARS[params.product.category] || 5;
-
-  const ageRatio = Math.min(1.2, ageYears / expectedYears);
-  const ageScore = Math.max(5, Math.round(25 * (1 - ageRatio * 0.65)));
+  const ageYears = Math.max(0, diffCalendarDays(params.product.purchaseDate, now)) / 365.25;
+  const expectedYears = LIFESPAN_YEARS[params.product.category] || 5;
+  const ageScore = Math.max(5, Math.round(25 * (1 - Math.min(1.2, ageYears / expectedYears) * 0.65)));
 
   const totalRepairs = params.repairs.length;
   const openRepairs = params.repairs.filter(
@@ -201,178 +147,77 @@ export function computeProductHealthScore(params: {
   ).length;
   const repairScore = Math.max(0, 30 - (totalRepairs * 6 + openRepairs * 7));
 
-  const totalCompletedVisits = params.maintenances.reduce(
-    (sum, m) => sum + (m.history?.length || 0),
-    0
-  );
-  const overdueSchedules = params.maintenances.filter(
+  const completedVisits = params.maintenances.reduce((s, m) => s + (m.history?.length || 0), 0);
+  const overdue = params.maintenances.filter(
     (m) => m.status === 'Scheduled' && diffCalendarDays(now, m.nextServiceDate) < 0
   ).length;
-  let maintenanceScore = 20;
-  if (params.maintenances.length > 0) {
-    maintenanceScore = Math.max(
-      0,
-      Math.min(30, 18 + totalCompletedVisits * 4 - overdueSchedules * 9)
-    );
-  }
+  const maintenanceScore = params.maintenances.length
+    ? Math.max(0, Math.min(30, 18 + completedVisits * 4 - overdue * 9))
+    : 20;
 
-  const unresolvedClaims = params.claims.filter(
-    (c) => c.status !== 'Resolved' && c.status !== 'Approved' && c.status !== 'Not Started'
+  const openClaims = params.claims.filter(
+    (c) => !['Resolved', 'Approved', 'Not Started'].includes(c.status)
   ).length;
-  const issueScore = Math.max(0, 15 - unresolvedClaims * 5);
-
+  const issueScore = Math.max(0, 15 - openClaims * 5);
   const score = Math.min(100, Math.max(0, ageScore + repairScore + maintenanceScore + issueScore));
-  const grade: ProductHealthReport['grade'] =
-    score >= 85 ? 'Excellent' : score >= 70 ? 'Good' : score >= 50 ? 'Fair' : 'Needs Attention';
 
   const suggestions: string[] = [];
-  if (overdueSchedules > 0) {
-    suggestions.push(
-      `Complete ${overdueSchedules} overdue maintenance task(s) to improve maintenance regularity.`
-    );
-  }
-  if (params.maintenances.length === 0) {
-    suggestions.push('Schedule periodic preventive maintenance reminders to track servicing regularity.');
-  }
-  if (openRepairs > 0) {
-    suggestions.push('Follow up on open repair records and update status once servicing completes.');
-  }
-  if (totalRepairs >= 3) {
-    suggestions.push(
-      'Frequent repairs recorded; review the Cost Analyzer before investing in further out-of-warranty repairs.'
-    );
-  }
-  if (suggestions.length === 0) {
-    suggestions.push('Keep logging routine servicing and invoices to maintain an accurate product health record.');
-  }
+  if (overdue > 0) suggestions.push(`Complete ${overdue} overdue maintenance task(s).`);
+  if (!params.maintenances.length) suggestions.push('Schedule periodic preventive maintenance reminders.');
+  if (openRepairs > 0) suggestions.push('Follow up on open repair records.');
+  if (totalRepairs >= 3) suggestions.push('Review the Cost Analyzer before further out-of-warranty repairs.');
+  if (!suggestions.length) suggestions.push('Keep logging routine servicing and invoices.');
 
   return {
     score,
-    grade,
+    grade: (score >= 85 ? 'Excellent' : score >= 70 ? 'Good' : score >= 50 ? 'Fair' : 'Needs Attention') as
+      | 'Excellent'
+      | 'Good'
+      | 'Fair'
+      | 'Needs Attention',
     breakdown: [
-      {
-        key: 'age',
-        label: 'Product Age',
-        score: ageScore,
-        maxScore: 25,
-        summary: `${ageYears.toFixed(1)} yrs old (typical ${expectedYears} yr category benchmark)`,
-      },
-      {
-        key: 'repairs',
-        label: 'Repair Frequency',
-        score: repairScore,
-        maxScore: 30,
-        summary: `${totalRepairs} repair(s) logged (${openRepairs} open)`,
-      },
-      {
-        key: 'maintenance',
-        label: 'Maintenance Regularity',
-        score: maintenanceScore,
-        maxScore: 30,
-        summary: `${totalCompletedVisits} completed service(s), ${overdueSchedules} overdue`,
-      },
-      {
-        key: 'issues',
-        label: 'Recorded Issues & Claims',
-        score: issueScore,
-        maxScore: 15,
-        summary: `${unresolvedClaims} active/pending claim issue(s)`,
-      },
+      { key: 'age', label: 'Product Age', score: ageScore, maxScore: 25, summary: `${ageYears.toFixed(1)} yrs old (${expectedYears} yr benchmark)` },
+      { key: 'repairs', label: 'Repair Frequency', score: repairScore, maxScore: 30, summary: `${totalRepairs} repair(s), ${openRepairs} open` },
+      { key: 'maintenance', label: 'Maintenance Regularity', score: maintenanceScore, maxScore: 30, summary: `${completedVisits} completed, ${overdue} overdue` },
+      { key: 'issues', label: 'Recorded Issues & Claims', score: issueScore, maxScore: 15, summary: `${openClaims} active claim(s)` },
     ],
     suggestions,
     disclaimer: HEALTH_SCORE_DISCLAIMER,
   };
 }
 
-// --- Cost Analyzer ---
-
-export interface CostBreakdownItem {
-  key: 'purchase' | 'extended_warranty' | 'amc' | 'maintenance' | 'repairs';
-  label: string;
-  amount: number;
-  percent: number;
-  color: string;
-}
-
-export interface CostAnalysisResult {
-  currency: string;
-  originalPurchasePrice: number;
-  extendedWarrantyCost: number;
-  totalAmcCost: number;
-  totalMaintenanceExpenses: number;
-  totalRepairExpenses: number;
-  totalOwnershipCost: number;
-  productAgeDays: number;
-  productAgeYears: number;
-  averageYearlyOwnershipCost: number;
-  resaleRecoveryAmount: number;
-  netOwnershipCost: number;
-  breakdown: CostBreakdownItem[];
-}
-
 export function analyzeProductOwnershipCost(params: {
-  product: Pick<
-    IProduct,
-    'purchaseDate' | 'purchasePrice' | 'currency' | 'extendedWarrantyCost' | 'resalePrice'
-  >;
+  product: Pick<IProduct, 'purchaseDate' | 'purchasePrice' | 'currency' | 'extendedWarrantyCost' | 'resalePrice'>;
   repairs: Pick<IRepair, 'repairCost'>[];
   maintenances: Pick<IMaintenance, 'history'>[];
   amcs: Pick<IAMC, 'cost'>[];
   referenceDate?: Date;
-}): CostAnalysisResult {
+}) {
   const now = params.referenceDate || new Date();
   const originalPurchasePrice = Number(params.product.purchasePrice || 0);
   const extendedWarrantyCost = Number(params.product.extendedWarrantyCost || 0);
-  const totalAmcCost = params.amcs.reduce((sum, a) => sum + Number(a.cost || 0), 0);
+  const totalAmcCost = params.amcs.reduce((s, a) => s + Number(a.cost || 0), 0);
   const totalMaintenanceExpenses = params.maintenances.reduce(
-    (sum, m) =>
-      sum + (m.history || []).reduce((hSum, entry) => hSum + Number(entry.cost || 0), 0),
+    (s, m) => s + (m.history || []).reduce((hs, e) => hs + Number(e.cost || 0), 0),
     0
   );
-  const totalRepairExpenses = params.repairs.reduce(
-    (sum, r) => sum + Number(r.repairCost || 0),
-    0
-  );
-
+  const totalRepairExpenses = params.repairs.reduce((s, r) => s + Number(r.repairCost || 0), 0);
   const totalOwnershipCost = Number(
-    (
-      originalPurchasePrice +
-      extendedWarrantyCost +
-      totalAmcCost +
-      totalMaintenanceExpenses +
-      totalRepairExpenses
-    ).toFixed(2)
+    (originalPurchasePrice + extendedWarrantyCost + totalAmcCost + totalMaintenanceExpenses + totalRepairExpenses).toFixed(2)
   );
-
   const productAgeDays = Math.max(1, diffCalendarDays(params.product.purchaseDate, now));
   const productAgeYears = Number((productAgeDays / 365.25).toFixed(2));
-  const effectiveYears = Math.max(1, productAgeYears);
-  const averageYearlyOwnershipCost = Number((totalOwnershipCost / effectiveYears).toFixed(2));
-
+  const averageYearlyOwnershipCost = Number((totalOwnershipCost / Math.max(1, productAgeYears)).toFixed(2));
   const resaleRecoveryAmount = Number(params.product.resalePrice || 0);
-  const netOwnershipCost = Math.max(
-    0,
-    Number((totalOwnershipCost - resaleRecoveryAmount).toFixed(2))
-  );
+  const denom = totalOwnershipCost > 0 ? totalOwnershipCost : 1;
 
-  const rawItems: Omit<CostBreakdownItem, 'percent'>[] = [
+  const raw = [
     { key: 'purchase', label: 'Original Purchase', amount: originalPurchasePrice, color: '#0F295C' },
-    {
-      key: 'extended_warranty',
-      label: 'Extended Warranty',
-      amount: extendedWarrantyCost,
-      color: '#1E40AF',
-    },
+    { key: 'extended_warranty', label: 'Extended Warranty', amount: extendedWarrantyCost, color: '#1E40AF' },
     { key: 'amc', label: 'AMC Contracts', amount: totalAmcCost, color: '#0D9488' },
     { key: 'maintenance', label: 'Maintenance', amount: totalMaintenanceExpenses, color: '#D97706' },
     { key: 'repairs', label: 'Repairs', amount: totalRepairExpenses, color: '#DC2626' },
   ];
-
-  const denominator = totalOwnershipCost > 0 ? totalOwnershipCost : 1;
-  const breakdown: CostBreakdownItem[] = rawItems.map((item) => ({
-    ...item,
-    percent: Math.round((item.amount / denominator) * 100),
-  }));
 
   return {
     currency: params.product.currency || 'USD',
@@ -386,21 +231,9 @@ export function analyzeProductOwnershipCost(params: {
     productAgeYears,
     averageYearlyOwnershipCost,
     resaleRecoveryAmount,
-    netOwnershipCost,
-    breakdown,
+    netOwnershipCost: Math.max(0, Number((totalOwnershipCost - resaleRecoveryAmount).toFixed(2))),
+    breakdown: raw.map((item) => ({ ...item, percent: Math.round((item.amount / denom) * 100) })),
   };
-}
-
-// --- Product Lifecycle Timeline ---
-
-export interface LifecycleTimelineItem {
-  id: string;
-  eventType: ProductEventType | 'WARRANTY_EXPIRY';
-  title: string;
-  description: string;
-  date: Date;
-  amount?: number;
-  badge?: string;
 }
 
 export async function recordProductEvent(params: {
@@ -411,23 +244,11 @@ export async function recordProductEvent(params: {
   description?: string;
   amount?: number;
   eventDate?: Date;
-  metadata?: Record<string, unknown>;
 }) {
-  return ProductEvent.create({
-    userId: params.userId,
-    productId: params.productId,
-    eventType: params.eventType,
-    title: params.title,
-    description: params.description,
-    amount: params.amount,
-    eventDate: params.eventDate || new Date(),
-    metadata: params.metadata,
-  });
+  return ProductEvent.create({ ...params, eventDate: params.eventDate || new Date() });
 }
 
-export async function buildProductLifecycleTimeline(
-  product: IProduct
-): Promise<LifecycleTimelineItem[]> {
+export async function buildProductLifecycleTimeline(product: IProduct) {
   const [events, repairs, maintenances, amcs, claims] = await Promise.all([
     ProductEvent.find({ productId: product._id }).sort({ eventDate: -1 }),
     Repair.find({ productId: product._id }).sort({ repairDate: -1 }),
@@ -436,103 +257,96 @@ export async function buildProductLifecycleTimeline(
     WarrantyClaim.find({ productId: product._id }).sort({ updatedAt: -1 }),
   ]);
 
-  const items: LifecycleTimelineItem[] = [];
-
-  items.push({
-    id: `purchase-${product._id}`,
-    eventType: 'PURCHASED',
-    title: 'Product Purchased',
-    description: product.sellerName
-      ? `Purchased from ${product.sellerName}${product.invoiceNumber ? ` (Inv #${product.invoiceNumber})` : ''}`
-      : 'Initial purchase recorded',
-    date: product.purchaseDate,
-    amount: product.purchasePrice,
-    badge: 'Purchase',
-  });
-
-  items.push({
-    id: `warranty-start-${product._id}`,
-    eventType: 'WARRANTY_STARTED',
-    title: 'Standard Warranty Started',
-    description: `${product.warrantyDurationMonths} month(s) coverage`,
-    date: product.warrantyStartDate,
-    badge: 'Warranty',
-  });
+  const items = [
+    {
+      id: `purchase-${product._id}`,
+      eventType: 'PURCHASED',
+      title: 'Product Purchased',
+      description: product.sellerName
+        ? `Purchased from ${product.sellerName}${product.invoiceNumber ? ` (Inv #${product.invoiceNumber})` : ''}`
+        : 'Initial purchase recorded',
+      date: product.purchaseDate,
+      amount: product.purchasePrice,
+      badge: 'Purchase',
+    },
+    {
+      id: `warranty-${product._id}`,
+      eventType: 'WARRANTY_STARTED',
+      title: 'Standard Warranty Started',
+      description: `${product.warrantyDurationMonths} month(s) coverage`,
+      date: product.warrantyStartDate,
+      badge: 'Warranty',
+    },
+  ];
 
   if (product.extendedWarrantyEndDate) {
     items.push({
-      id: `ext-warranty-${product._id}`,
+      id: `ext-${product._id}`,
       eventType: 'EXTENDED_WARRANTY_ADDED',
       title: 'Extended Warranty Coverage',
-      description: `${product.extendedWarrantyProvider || 'Extended Plan'} (${product.extendedWarrantyMonths || 0} months)`,
+      description: `${product.extendedWarrantyProvider || 'Extended Plan'} (${product.extendedWarrantyMonths || 0} mo)`,
       date: product.extendedWarrantyStartDate || product.warrantyEndDate,
       amount: product.extendedWarrantyCost,
       badge: 'Extended',
     });
   }
-
   for (const r of repairs) {
     items.push({
       id: `repair-${r._id}`,
       eventType: 'REPAIR_LOGGED',
       title: `Repair: ${r.problemDescription}`,
-      description: `${r.repairCenter} • Status: ${r.repairStatus}`,
+      description: `${r.repairCenter} • ${r.repairStatus}`,
       date: r.repairDate,
       amount: r.repairCost,
       badge: 'Repair',
     });
   }
-
   for (const m of maintenances) {
     for (const h of m.history || []) {
       items.push({
         id: `maint-${m._id}-${h._id || h.completedAt.getTime()}`,
         eventType: 'MAINTENANCE_LOGGED',
         title: `Maintenance: ${m.title}`,
-        description: h.serviceProvider
-          ? `${h.serviceProvider}${h.notes ? ` — ${h.notes}` : ''}`
-          : h.notes || 'Routine maintenance completed',
+        description: h.notes || h.serviceProvider || 'Routine maintenance completed',
         date: h.completedAt,
         amount: h.cost,
         badge: 'Maintenance',
       });
     }
   }
-
   for (const a of amcs) {
     items.push({
       id: `amc-${a._id}`,
       eventType: 'AMC_ADDED',
-      title: `AMC Contract: ${a.providerName}`,
-      description: `${a.completedVisitsCount}/${a.scheduledVisitsCount} visits completed`,
+      title: `AMC: ${a.providerName}`,
+      description: `${a.completedVisitsCount}/${a.scheduledVisitsCount} visits`,
       date: a.startDate,
       amount: a.cost,
       badge: 'AMC',
     });
   }
-
   for (const c of claims) {
     items.push({
       id: `claim-${c._id}`,
       eventType: 'CLAIM_UPDATED',
-      title: `Warranty Claim (${c.status})`,
-      description: `${c.manufacturerOrCenter}${c.claimReferenceNumber ? ` • Ref #${c.claimReferenceNumber}` : ''}`,
+      title: `Claim (${c.status})`,
+      description: `${c.manufacturerOrCenter}${c.claimReferenceNumber ? ` • #${c.claimReferenceNumber}` : ''}`,
       date: c.submittedAt || c.createdAt,
+      amount: undefined,
       badge: 'Claim',
     });
   }
-
   if (product.transferredAt) {
     items.push({
-      id: `transfer-${product._id}`,
+      id: `xfer-${product._id}`,
       eventType: 'WARRANTY_TRANSFERRED',
       title: 'Warranty Transferred',
-      description: `Transferred to ${product.transferredToName || product.transferredToEmail || 'new owner'}`,
+      description: `To ${product.transferredToName || product.transferredToEmail || 'new owner'}`,
       date: product.transferredAt,
+      amount: undefined,
       badge: 'Transfer',
     });
   }
-
   if (product.lifecycleStatus === 'Resold' && product.resaleDate) {
     items.push({
       id: `resold-${product._id}`,
@@ -544,29 +358,20 @@ export async function buildProductLifecycleTimeline(
       badge: 'Resale',
     });
   }
-
   if (product.lifecycleStatus === 'Disposed' && product.disposalDate) {
     items.push({
       id: `disposed-${product._id}`,
       eventType: 'DISPOSED',
-      title: 'Product Disposed / Recycled',
+      title: 'Product Disposed',
       description: product.disposalMethod || 'Lifecycle ended',
       date: product.disposalDate,
+      amount: undefined,
       badge: 'Disposed',
     });
   }
 
   for (const ev of events) {
-    if (
-      ev.eventType !== 'PURCHASED' &&
-      ev.eventType !== 'REPAIR_LOGGED' &&
-      ev.eventType !== 'MAINTENANCE_LOGGED' &&
-      ev.eventType !== 'AMC_ADDED' &&
-      ev.eventType !== 'CLAIM_UPDATED' &&
-      ev.eventType !== 'WARRANTY_TRANSFERRED' &&
-      ev.eventType !== 'RESOLD' &&
-      ev.eventType !== 'DISPOSED'
-    ) {
+    if (!['PURCHASED', 'REPAIR_LOGGED', 'MAINTENANCE_LOGGED', 'AMC_ADDED', 'CLAIM_UPDATED', 'WARRANTY_TRANSFERRED', 'RESOLD', 'DISPOSED'].includes(ev.eventType)) {
       items.push({
         id: `ev-${ev._id}`,
         eventType: ev.eventType,
