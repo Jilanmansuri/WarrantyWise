@@ -12,7 +12,7 @@ import { FileUploadAsset, amcApi, documentsApi, extractErrorMessage, productsApi
 import { shareDocumentRecord } from '../services/pdfService';
 import { loadCachedSlice, saveCachedSlice } from '../services/storage';
 import { Palette, Radii, Spacing } from '../theme/tokens';
-import { AmcRecord, DocumentRecord, Product } from '../types';
+import { AmcRecord, Product } from '../types';
 import { addMonthsIso, formatCurrency, formatReadableDate, toIsoDateOnly } from '../utils/dateUtils';
 
 export default function AmcScreen() {
@@ -226,7 +226,7 @@ export default function AmcScreen() {
                     Log Visit
                   </Button>
                   {docObj ? (
-                    <Button mode="text" compact onPress={() => void shareDocumentRecord(docObj as unknown as DocumentRecord).catch((e) => Alert.alert('Error', extractErrorMessage(e)))}>
+                    <Button mode="text" compact onPress={() => void shareDocumentRecord(docObj).catch((e) => Alert.alert('Error', extractErrorMessage(e)))}>
                       Contract
                     </Button>
                   ) : null}
@@ -238,7 +238,7 @@ export default function AmcScreen() {
                     onPress={() =>
                       Alert.alert('Delete AMC', `Remove ${item.providerName}?`, [
                         { text: 'Cancel', style: 'cancel' },
-                        { text: 'Delete', style: 'destructive', onPress: () => void amcApi.remove(item._id).then(() => loadAmcs(false)) },
+                        { text: 'Delete', style: 'destructive', onPress: () => void amcApi.remove(item._id).then(() => loadAmcs(false)).catch((e) => Alert.alert('Error', extractErrorMessage(e))) },
                       ])
                     }
                   >

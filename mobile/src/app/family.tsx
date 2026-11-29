@@ -47,7 +47,7 @@ export default function FamilyVaultScreen() {
       const [fam, prods] = await Promise.all([familyApi.getDashboard(), productsApi.list({ sort: 'recent' })]);
       setData(fam);
       setOwnProducts(prods);
-      if (prods.length > 0) setSelectedAssignProductId(prods[0].id);
+      if (prods.length > 0) setSelectedAssignProductId((prev) => prev || prods[0].id);
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
@@ -138,7 +138,7 @@ export default function FamilyVaultScreen() {
                 onPress={(): void =>
                   Alert.alert('Remove Member', `Remove ${member.name}?`, [
                     { text: 'Cancel', style: 'cancel' },
-                    { text: 'Remove', style: 'destructive', onPress: () => void familyApi.removeMember(member._id).then(() => loadFamily(false)) },
+                    { text: 'Remove', style: 'destructive', onPress: () => void familyApi.removeMember(member._id).then(() => loadFamily(false)).catch((e) => Alert.alert('Error', extractErrorMessage(e))) },
                   ])
                 }
               >
@@ -232,6 +232,7 @@ export default function FamilyVaultScreen() {
               <Button
                 mode="contained"
                 buttonColor={Palette.primary}
+                disabled={!selectedAssignProductId}
                 onPress={() =>
                   void familyApi
                     .assignProduct({ productId: selectedAssignProductId, familyMemberId: assignModalMemberId!, sharedWithFamily: shareOnAssign })

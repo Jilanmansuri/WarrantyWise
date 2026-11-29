@@ -282,7 +282,7 @@ export default function MaintenanceScreen() {
                     onPress={() =>
                       Alert.alert('Delete Schedule', `Remove "${item.title}"?`, [
                         { text: 'Cancel', style: 'cancel' },
-                        { text: 'Delete', style: 'destructive', onPress: () => void maintenanceApi.remove(item._id).then(() => loadList(false)) },
+                        { text: 'Delete', style: 'destructive', onPress: () => void maintenanceApi.remove(item._id).then(() => loadList(false)).catch((e) => Alert.alert('Error', extractErrorMessage(e))) },
                       ])
                     }
                   >

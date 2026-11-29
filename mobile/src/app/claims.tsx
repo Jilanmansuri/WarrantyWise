@@ -241,7 +241,7 @@ export default function ClaimsScreen() {
                     onPress={() =>
                       Alert.alert('Delete Claim', 'Remove this claim record?', [
                         { text: 'Cancel', style: 'cancel' },
-                        { text: 'Delete', style: 'destructive', onPress: () => void claimsApi.remove(item._id).then(() => loadClaims(false)) },
+                        { text: 'Delete', style: 'destructive', onPress: () => void claimsApi.remove(item._id).then(() => loadClaims(false)).catch((e) => Alert.alert('Error', extractErrorMessage(e))) },
                       ])
                     }
                   >
