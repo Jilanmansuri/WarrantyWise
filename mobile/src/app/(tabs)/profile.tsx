@@ -14,7 +14,9 @@ import { Button, Switch, TextInput } from 'react-native-paper';
 import { AppCard } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import {
+  applyCustomApiUrl,
   authApi,
+  discoverWorkingApiUrl,
   documentsApi,
   extractErrorMessage,
   productsApi,
@@ -22,7 +24,6 @@ import {
   resolveApiBaseUrl,
 } from '../../services/api';
 import { generateMultiProductPdf, sharePdfFile } from '../../services/pdfService';
-import { saveCustomApiUrl } from '../../services/storage';
 import { Palette, Radii, Spacing } from '../../theme/tokens';
 
 export default function ProfileScreen() {
@@ -38,6 +39,7 @@ export default function ProfileScreen() {
 
   const [apiModalOpen, setApiModalOpen] = useState(false);
   const [apiUrl, setApiUrl] = useState('');
+  const [scanningApi, setScanningApi] = useState(false);
 
   useEffect(() => {
     void resolveApiBaseUrl().then(setApiUrl);
@@ -106,9 +108,29 @@ export default function ProfileScreen() {
   };
 
   const handleSaveApiUrl = async () => {
-    await saveCustomApiUrl(apiUrl);
+    const resolved = await applyCustomApiUrl(apiUrl);
+    setApiUrl(resolved);
     setApiModalOpen(false);
-    Alert.alert('API URL Saved', 'Future requests will use the updated server URL.');
+    Alert.alert('API URL Saved', `Future requests will use ${resolved}`);
+  };
+
+  const handleAutoDetectApiUrl = async () => {
+    setScanningApi(true);
+    try {
+      const found = await discoverWorkingApiUrl({ forceSubnetScan: true });
+      if (found) {
+        setApiUrl(found);
+        setApiModalOpen(false);
+        Alert.alert('Server Connected', `Detected backend at ${found}`);
+      } else {
+        Alert.alert(
+          'Server Not Found',
+          'Ensure backend is running on port 5000 and Windows Firewall allows connections.'
+        );
+      }
+    } finally {
+      setScanningApi(false);
+    }
   };
 
   const handleLogout = () => {
@@ -167,48 +189,25 @@ export default function ProfileScreen() {
           subtitle={exportingPortfolio ? 'Generating PDF...' : 'Share or save complete warranty portfolio'}
           onPress={handleExportPortfolioPdf}
         />
-        <MenuRow
-          icon="calendar-month-outline"
-          title="Warranty &amp; Service Calendar"
-          subtitle="Monthly and weekly view of expiries, maintenance &amp; AMC"
-          onPress={() => router.push('/calendar')}
-        />
-        <MenuRow
-          icon="file-certificate-outline"
-          title="AMC Contracts Tracker"
-          subtitle="Manage Annual Maintenance Contracts &amp; visits"
-          onPress={() => router.push('/amc')}
-        />
-        <MenuRow
-          icon="tools"
-          title="Smart Maintenance Reminders"
-          subtitle="Recurring service schedules &amp; history"
-          onPress={() => router.push('/maintenance')}
-        />
-        <MenuRow
-          icon="clipboard-check-outline"
-          title="Warranty Claim Assistant"
-          subtitle="Checklists, reference numbers &amp; claim status"
-          onPress={() => router.push('/claims')}
-        />
-        <MenuRow
-          icon="account-group-outline"
-          title="Family Product Vault"
-          subtitle="Organize &amp; share warranties across family members"
-          onPress={() => router.push('/family')}
-        />
-        <MenuRow
-          icon="cloud-sync-outline"
-          title="Offline Cache &amp; Sync Queue"
-          subtitle="Inspect offline changes and sync status"
-          onPress={() => router.push('/offline')}
-        />
-        <MenuRow
-          icon="bell-cog-outline"
-          title="Notification Settings"
-          subtitle="Configure 30d/7d/1d warranty, AMC &amp; maintenance alerts"
-          onPress={() => router.push('/notifications')}
-        />
+        {(
+          [
+            ['calendar-month-outline', 'Warranty & Service Calendar', 'Monthly and weekly view of expiries, maintenance & AMC', '/calendar'],
+            ['file-certificate-outline', 'AMC Contracts Tracker', 'Manage Annual Maintenance Contracts & visits', '/amc'],
+            ['tools', 'Smart Maintenance Reminders', 'Recurring service schedules & history', '/maintenance'],
+            ['clipboard-check-outline', 'Warranty Claim Assistant', 'Checklists, reference numbers & claim status', '/claims'],
+            ['account-group-outline', 'Family Product Vault', 'Organize & share warranties across family members', '/family'],
+            ['cloud-sync-outline', 'Offline Cache & Sync Queue', 'Inspect offline changes and sync status', '/offline'],
+            ['bell-cog-outline', 'Notification Settings', 'Configure 30d/7d/1d warranty, AMC & maintenance alerts', '/notifications'],
+          ] as const
+        ).map(([icon, title, subtitle, route]) => (
+          <MenuRow
+            key={route}
+            icon={icon}
+            title={title}
+            subtitle={subtitle}
+            onPress={() => router.push(route)}
+          />
+        ))}
       </AppCard>
 
       {/* Theme Settings */}
@@ -342,23 +341,37 @@ export default function ProfileScreen() {
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Backend API URL</Text>
             <Text style={styles.sectionSub}>
-              Use http://10.0.2.2:5000/api for Android Emulator, or your computer&apos;s LAN IP for a
-              physical phone.
+              Enter an IP address (e.g. 192.168.1.130) or full URL. Leave blank to reset to default.
             </Text>
             <TextInput
               mode="outlined"
-              label="API Base URL"
+              label="Server IP or API URL"
+              placeholder="192.168.1.130 or http://192.168.1.130:5000/api"
               value={apiUrl}
               onChangeText={setApiUrl}
               autoCapitalize="none"
+              autoCorrect={false}
               style={[styles.modalInput, { marginTop: Spacing.md }]}
               outlineStyle={styles.outline}
             />
             <View style={styles.modalBtns}>
+              <Button
+                mode="text"
+                loading={scanningApi}
+                disabled={scanningApi}
+                onPress={handleAutoDetectApiUrl}
+              >
+                Auto-Find
+              </Button>
               <Button mode="text" onPress={() => setApiModalOpen(false)}>
                 Cancel
               </Button>
-              <Button mode="contained" buttonColor={Palette.primary} onPress={handleSaveApiUrl}>
+              <Button
+                mode="contained"
+                buttonColor={Palette.primary}
+                disabled={scanningApi}
+                onPress={handleSaveApiUrl}
+              >
                 Save URL
               </Button>
             </View>

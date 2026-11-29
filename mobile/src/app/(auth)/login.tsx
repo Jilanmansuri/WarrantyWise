@@ -1,8 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -13,6 +15,7 @@ import { Button, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppCard, ErrorBanner } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
+import { applyCustomApiUrl, discoverWorkingApiUrl, resolveApiBaseUrl } from '../../services/api';
 import { Palette, Radii, Spacing } from '../../theme/tokens';
 
 export default function LoginScreen() {
@@ -23,6 +26,47 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [serverModalOpen, setServerModalOpen] = useState(false);
+  const [serverInput, setServerInput] = useState('');
+  const [currentApiUrl, setCurrentApiUrl] = useState('');
+  const [scanningServer, setScanningServer] = useState(false);
+
+  useEffect(() => {
+    void discoverWorkingApiUrl()
+      .then((found) => found || resolveApiBaseUrl())
+      .then((url) => {
+        setCurrentApiUrl(url);
+        setServerInput(url);
+      });
+  }, []);
+
+  const handleSaveServerUrl = async (rawOverride?: string) => {
+    const resolved = await applyCustomApiUrl(rawOverride ?? serverInput);
+    setCurrentApiUrl(resolved);
+    setServerInput(resolved);
+    setServerModalOpen(false);
+    Alert.alert('Server Updated', `App will connect to ${resolved}`);
+  };
+
+  const handleAutoDetectServer = async () => {
+    setScanningServer(true);
+    try {
+      const found = await discoverWorkingApiUrl({ forceSubnetScan: true });
+      if (found) {
+        setCurrentApiUrl(found);
+        setServerInput(found);
+        setServerModalOpen(false);
+        Alert.alert('Server Connected', `Detected backend at ${found}`);
+      } else {
+        Alert.alert(
+          'Server Not Found',
+          'Ensure your backend is running on port 5000, both devices share the same Wi-Fi, and Windows Firewall allows port 5000.'
+        );
+      }
+    } finally {
+      setScanningServer(false);
+    }
+  };
 
   const handleLogin = async () => {
     const trimmedEmail = email.trim().toLowerCase();
@@ -130,8 +174,62 @@ export default function LoginScreen() {
               </Button>
             </Link>
           </View>
+
+          <Button
+            mode="text"
+            compact
+            icon="server-network"
+            textColor={Palette.textSecondary}
+            onPress={() => setServerModalOpen(true)}
+            style={styles.serverBtn}
+          >
+            {currentApiUrl ? `Server: ${currentApiUrl}` : 'Configure Server IP'}
+          </Button>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal visible={serverModalOpen} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Connect by IP Address</Text>
+            <Text style={styles.modalSub}>
+              Enter your computer&apos;s LAN IP (e.g. 10.144.190.60) or tap Auto IP.
+            </Text>
+            <TextInput
+              mode="outlined"
+              label="Server IP or URL"
+              placeholder="10.144.190.60"
+              value={serverInput}
+              onChangeText={setServerInput}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.input}
+              outlineStyle={styles.outline}
+            />
+            <View style={styles.modalBtns}>
+              <Button
+                mode="text"
+                loading={scanningServer}
+                disabled={scanningServer}
+                onPress={handleAutoDetectServer}
+              >
+                Auto-Find
+              </Button>
+              <Button mode="text" onPress={() => setServerModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                mode="contained"
+                buttonColor={Palette.primary}
+                disabled={scanningServer}
+                onPress={() => handleSaveServerUrl()}
+              >
+                Save
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -200,5 +298,36 @@ const styles = StyleSheet.create({
   footerText: {
     color: Palette.textSecondary,
     fontSize: 14,
+  },
+  serverBtn: {
+    marginTop: Spacing.sm,
+    alignSelf: 'center',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'center',
+    padding: Spacing.xl,
+  },
+  modalCard: {
+    backgroundColor: Palette.surface,
+    borderRadius: Radii.xl,
+    padding: Spacing.xl,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: Palette.textPrimary,
+  },
+  modalSub: {
+    fontSize: 12,
+    color: Palette.textSecondary,
+    marginTop: 4,
+    marginBottom: Spacing.md,
+  },
+  modalBtns: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
   },
 });

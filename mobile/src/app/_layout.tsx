@@ -14,9 +14,7 @@ function RootNavigator() {
   const { isLoading } = useAuth();
 
   useEffect(() => {
-    if (!isLoading) {
-      SplashScreen.hideAsync().catch(() => undefined);
-    }
+    if (!isLoading) SplashScreen.hideAsync().catch(() => undefined);
   }, [isLoading]);
 
   return (
@@ -39,13 +37,10 @@ function RootNavigator() {
       <Stack.Screen name="repairs/form" options={{ title: 'Repair Record', headerBackTitle: 'Cancel' }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications & Reminders', headerBackTitle: 'Back' }} />
       <Stack.Screen name="calendar" options={{ title: 'Warranty & Service Calendar', headerBackTitle: 'Back' }} />
-      <Stack.Screen name="amc/index" options={{ title: 'AMC Contracts', headerBackTitle: 'Back' }} />
-      <Stack.Screen name="amc/form" options={{ title: 'AMC Contract', headerBackTitle: 'Cancel' }} />
-      <Stack.Screen name="maintenance/index" options={{ title: 'Smart Maintenance', headerBackTitle: 'Back' }} />
-      <Stack.Screen name="maintenance/form" options={{ title: 'Maintenance Schedule', headerBackTitle: 'Cancel' }} />
-      <Stack.Screen name="claims/index" options={{ title: 'Warranty Claim Assistant', headerBackTitle: 'Back' }} />
-      <Stack.Screen name="claims/form" options={{ title: 'Warranty Claim', headerBackTitle: 'Cancel' }} />
-      <Stack.Screen name="family/index" options={{ title: 'Family Product Vault', headerBackTitle: 'Back' }} />
+      <Stack.Screen name="amc" options={{ title: 'AMC Contracts', headerBackTitle: 'Back' }} />
+      <Stack.Screen name="maintenance" options={{ title: 'Smart Maintenance', headerBackTitle: 'Back' }} />
+      <Stack.Screen name="claims" options={{ title: 'Warranty Claim Assistant', headerBackTitle: 'Back' }} />
+      <Stack.Screen name="family" options={{ title: 'Family Product Vault', headerBackTitle: 'Back' }} />
       <Stack.Screen name="qr/[token]" options={{ title: 'QR Product Identity', headerBackTitle: 'Back' }} />
       <Stack.Screen name="offline" options={{ title: 'Offline Sync & Queue', headerBackTitle: 'Back' }} />
     </Stack>

@@ -2,11 +2,14 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
 import React from 'react';
 import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { Palette } from '../../theme/tokens';
 
 export default function TabsLayout() {
   const { user, isLoading } = useAuth();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 12);
 
   if (!isLoading && !user) {
     return <Redirect href="/(auth)/login" />;
@@ -33,8 +36,8 @@ export default function TabsLayout() {
           backgroundColor: Palette.surface,
           borderTopColor: Palette.border,
           borderTopWidth: 1,
-          height: Platform.OS === 'ios' ? 84 : 64,
-          paddingBottom: Platform.OS === 'ios' ? 24 : 8,
+          height: 60 + bottomInset,
+          paddingBottom: bottomInset + 4,
           paddingTop: 6,
         },
         tabBarLabelStyle: {
