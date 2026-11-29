@@ -12,7 +12,16 @@ import {
   resolveLocalFilePath,
   uploadFileToStorage,
 } from '../services/storageService';
-import { AppError } from '../utils';
+import { AppError, verifyMagicBytes } from '../utils';
+
+function streamLocalFile(res: Response, filePath: string, mimeType: string, fileName: string) {
+  if (!fs.existsSync(filePath)) {
+    throw new AppError('Document file is missing from storage.', 404, 'FILE_NOT_FOUND');
+  }
+  res.setHeader('Content-Type', mimeType);
+  res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(fileName)}"`);
+  fs.createReadStream(filePath).pipe(res);
+}
 
 export async function uploadDocument(
   req: AuthenticatedRequest,
@@ -24,6 +33,13 @@ export async function uploadDocument(
     const file = req.file;
     if (!file) {
       throw new AppError('Document file is required.', 400, 'FILE_REQUIRED');
+    }
+    if (!verifyMagicBytes(file.buffer, file.mimetype)) {
+      throw new AppError(
+        'Uploaded file content does not match a supported image or PDF format.',
+        400,
+        'UNSUPPORTED_FILE_TYPE'
+      );
     }
 
     const rawType = String(req.body.type || 'Purchase Invoice');
@@ -88,6 +104,11 @@ export async function uploadDocument(
       publicId: stored.publicId,
       resourceType: stored.resourceType,
     });
+
+    if (stored.storageProvider === 'local') {
+      doc.url = `/api/documents/${doc._id}/download`;
+      await doc.save();
+    }
 
     if (productId && type === 'Purchase Invoice') {
       await Product.updateOne(
@@ -163,17 +184,34 @@ export async function downloadDocument(
     }
 
     if (doc.storageProvider === 'local') {
-      const filePath = resolveLocalFilePath(doc.publicId);
-      if (!fs.existsSync(filePath)) {
-        throw new AppError('Document file is missing from storage.', 404, 'FILE_NOT_FOUND');
-      }
-      res.setHeader('Content-Type', doc.mimeType);
-      res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(doc.fileName)}"`);
-      fs.createReadStream(filePath).pipe(res);
+      streamLocalFile(res, resolveLocalFilePath(doc.publicId), doc.mimeType, doc.fileName);
       return;
     }
 
     res.redirect(doc.url);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function serveLocalDocumentFile(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const authUserId = req.userId!;
+    const relativeKey = `${req.params.userId}/${req.params.subFolder}/${req.params.fileName}`;
+    const doc = await DocumentModel.findOne({ publicId: relativeKey, storageProvider: 'local' });
+    if (!doc) {
+      throw new AppError('Document not found.', 404, 'DOCUMENT_NOT_FOUND');
+    }
+    if (doc.userId.toString() !== authUserId) {
+      if (!doc.productId) throw new AppError('Document not found.', 404, 'DOCUMENT_NOT_FOUND');
+      const access = await resolveProductAccess(doc.productId.toString(), authUserId);
+      if (!access.canViewDocuments) throw new AppError('Document not found.', 404, 'DOCUMENT_NOT_FOUND');
+    }
+    streamLocalFile(res, resolveLocalFilePath(doc.publicId), doc.mimeType, doc.fileName);
   } catch (err) {
     next(err);
   }

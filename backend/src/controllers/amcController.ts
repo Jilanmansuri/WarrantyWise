@@ -142,7 +142,7 @@ export async function getAmcs(
 
     const list = await AMC.find(filter)
       .populate('productId', 'productName brand modelNumber category')
-      .populate('contractDocumentId', 'title fileName url mimeType')
+      .populate('contractDocumentId', 'title fileName url mimeType storageProvider')
       .sort({ endDate: 1 });
 
     let serialized = list.map(serializeAmc);

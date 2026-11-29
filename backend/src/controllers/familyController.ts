@@ -23,6 +23,12 @@ export const familyMemberSchema = z.object({
 
 export const updateFamilyMemberSchema = familyMemberSchema.partial();
 
+export const assignProductSchema = z.object({
+  productId: z.string().min(1, 'Product ID is required'),
+  familyMemberId: z.string().nullable().optional(),
+  sharedWithFamily: z.boolean().optional(),
+});
+
 export async function createFamilyMember(
   req: AuthenticatedRequest,
   res: Response,
@@ -74,19 +80,24 @@ export async function getFamilyDashboard(
       FamilyMember.find({ linkedUserId: userId, 'permissions.canViewWarranties': true }),
     ]);
 
-    const memberSummaries = members.map((m) => {
-      const assigned = ownProducts.filter(
-        (p) => p.familyMemberId?.toString() === m._id.toString()
-      );
-      const metricsList = assigned.map((p) =>
+    const metricsByProductId = new Map(
+      ownProducts.map((p) => [
+        p._id.toString(),
         computeWarrantyMetrics(
           p.warrantyStartDate,
           p.warrantyEndDate,
           new Date(),
           p.extendedWarrantyStartDate,
           p.extendedWarrantyEndDate
-        )
+        ),
+      ])
+    );
+
+    const memberSummaries = members.map((m) => {
+      const assigned = ownProducts.filter(
+        (p) => p.familyMemberId?.toString() === m._id.toString()
       );
+      const metricsList = assigned.map((p) => metricsByProductId.get(p._id.toString())!);
       return {
         ...m.toObject(),
         productCount: assigned.length,
@@ -147,15 +158,7 @@ export async function getFamilyDashboard(
     }
 
     const totalAssigned = ownProducts.filter((p) => Boolean(p.familyMemberId)).length;
-    const allFamilyMetrics = ownProducts.map((p) =>
-      computeWarrantyMetrics(
-        p.warrantyStartDate,
-        p.warrantyEndDate,
-        new Date(),
-        p.extendedWarrantyStartDate,
-        p.extendedWarrantyEndDate
-      )
-    );
+    const allFamilyMetrics = Array.from(metricsByProductId.values());
 
     res.json({
       success: true,

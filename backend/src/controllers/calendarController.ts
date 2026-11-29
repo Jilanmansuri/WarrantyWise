@@ -1,8 +1,10 @@
 import { NextFunction, Response } from 'express';
 import { AuthenticatedRequest } from '../middleware';
 import { AMC } from '../models/AMC';
+import { FamilyMember } from '../models/FamilyMember';
 import { Maintenance } from '../models/Maintenance';
 import { Product } from '../models/Product';
+import { extractPopulatedRef } from '../utils';
 import { computeAmcStatus } from './amcController';
 
 export type CalendarEventType = 'warranty_expiry' | 'extended_expiry' | 'maintenance' | 'amc_expiry' | 'amc_visit';
@@ -27,11 +29,20 @@ export async function getCalendarEvents(
     const userId = req.userId!;
     const { from, to } = req.query as { from?: string; to?: string };
 
-    const [products, maintenances, amcs] = await Promise.all([
+    const [products, maintenances, amcs, sharedLinks] = await Promise.all([
       Product.find({ userId }),
       Maintenance.find({ userId }).populate('productId', 'productName brand'),
       AMC.find({ userId }).populate('productId', 'productName brand'),
+      FamilyMember.find({ linkedUserId: userId, 'permissions.canViewWarranties': true }).select('_id userId'),
     ]);
+
+    if (sharedLinks.length > 0) {
+      const sharedProducts = await Product.find({
+        sharedWithFamily: true,
+        $or: sharedLinks.map((l) => ({ userId: l.userId, familyMemberId: l._id })),
+      });
+      products.push(...sharedProducts);
+    }
 
     const events: CalendarEventItem[] = [];
 
@@ -61,16 +72,15 @@ export async function getCalendarEvents(
 
     for (const m of maintenances) {
       if (m.status === 'Skipped') continue;
-      const prodObj = typeof m.productId === 'object' && m.productId ? (m.productId as unknown as { _id: unknown; productName: string; brand: string }) : null;
-      const pid = prodObj ? String(prodObj._id) : String(m.productId);
-      const label = prodObj ? `${prodObj.brand} ${prodObj.productName}` : 'Product';
+      const ref = extractPopulatedRef(m.productId);
+      const label = ref.brand && ref.productName ? `${ref.brand} ${ref.productName}` : 'Product';
       events.push({
         id: `maint-${m._id}`,
         date: m.nextServiceDate.toISOString().slice(0, 10),
         type: 'maintenance',
         title: `${m.title} (${label})`,
         subtitle: `${m.serviceType} • ${m.status}`,
-        productId: pid,
+        productId: ref.id,
         referenceId: m._id.toString(),
         status: m.status,
       });
@@ -79,9 +89,8 @@ export async function getCalendarEvents(
     for (const a of amcs) {
       const amcStatus = computeAmcStatus(a).status;
       if (amcStatus === 'Cancelled') continue;
-      const prodObj = typeof a.productId === 'object' && a.productId ? (a.productId as unknown as { _id: unknown; productName: string; brand: string }) : null;
-      const pid = prodObj ? String(prodObj._id) : String(a.productId);
-      const label = prodObj ? `${prodObj.brand} ${prodObj.productName}` : 'Product';
+      const ref = extractPopulatedRef(a.productId);
+      const label = ref.brand && ref.productName ? `${ref.brand} ${ref.productName}` : 'Product';
 
       events.push({
         id: `amc-exp-${a._id}`,
@@ -89,7 +98,7 @@ export async function getCalendarEvents(
         type: 'amc_expiry',
         title: `AMC Renewal Due: ${label}`,
         subtitle: `${a.providerName} • ${amcStatus}`,
-        productId: pid,
+        productId: ref.id,
         referenceId: a._id.toString(),
         status: amcStatus,
       });
@@ -101,7 +110,7 @@ export async function getCalendarEvents(
           type: 'amc_visit',
           title: `AMC Scheduled Visit: ${label}`,
           subtitle: a.providerName,
-          productId: pid,
+          productId: ref.id,
           referenceId: a._id.toString(),
         });
       }
