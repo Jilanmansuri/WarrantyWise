@@ -30,6 +30,7 @@ export class AppError extends Error {
 export interface JwtPayload {
   userId: string;
   email: string;
+  tv?: number;
 }
 
 export function signAuthToken(payload: JwtPayload): string {
@@ -47,7 +48,49 @@ export function verifyAuthToken(token: string): JwtPayload {
   return {
     userId: String(decoded.userId),
     email: String(decoded.email),
+    tv: typeof decoded.tv === 'number' ? decoded.tv : undefined,
   };
+}
+
+export function extractPopulatedRef(ref: unknown): {
+  id: string;
+  productName?: string;
+  brand?: string;
+} {
+  if (ref && typeof ref === 'object' && '_id' in ref) {
+    const obj = ref as { _id: unknown; productName?: unknown; brand?: unknown };
+    return {
+      id: String(obj._id),
+      productName: typeof obj.productName === 'string' ? obj.productName : undefined,
+      brand: typeof obj.brand === 'string' ? obj.brand : undefined,
+    };
+  }
+  return { id: String(ref || '') };
+}
+
+export function verifyMagicBytes(buffer: Buffer, mimeType: string): boolean {
+  if (buffer.length < 4) return false;
+  const mime = mimeType.toLowerCase();
+  if (mime === 'application/pdf') {
+    return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+  }
+  if (mime === 'image/jpeg' || mime === 'image/jpg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mime === 'image/png') {
+    return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+  }
+  if (mime === 'image/webp') {
+    return (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+  if (mime === 'image/heic' || mime === 'image/heif') {
+    return buffer.length >= 12 && buffer.subarray(4, 8).toString('ascii') === 'ftyp';
+  }
+  return false;
 }
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -65,7 +108,7 @@ export function daysInMonth(year: number, monthIndex: number): number {
 export function toUtcDateOnly(date: Date | string): Date {
   const d = typeof date === 'string' ? new Date(date) : date;
   if (Number.isNaN(d.getTime())) {
-    throw new Error(`Invalid date value: ${String(date)}`);
+    throw new AppError(`Invalid date value: ${String(date)}`, 400, 'INVALID_DATE');
   }
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 }

@@ -10,15 +10,26 @@ import * as maint from '../controllers/maintenanceController';
 import { parseInvoiceImage } from '../controllers/ocrController';
 import * as product from '../controllers/productController';
 import * as repair from '../controllers/repairController';
-import { requireAuth, uploadMiddleware, validateBody } from '../middleware';
+import { createRateLimiter, requireAuth, uploadMiddleware, validateBody } from '../middleware';
 
 const apiRouter = Router();
+const authLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30, keyPrefix: 'auth' });
 
 // Auth & Preferences
-apiRouter.post('/auth/register', validateBody(auth.registerSchema), auth.register);
-apiRouter.post('/auth/login', validateBody(auth.loginSchema), auth.login);
-apiRouter.post('/auth/forgot-password', validateBody(auth.forgotPasswordSchema), auth.forgotPassword);
-apiRouter.post('/auth/reset-password', validateBody(auth.resetPasswordSchema), auth.resetPassword);
+apiRouter.post('/auth/register', authLimiter, validateBody(auth.registerSchema), auth.register);
+apiRouter.post('/auth/login', authLimiter, validateBody(auth.loginSchema), auth.login);
+apiRouter.post(
+  '/auth/forgot-password',
+  authLimiter,
+  validateBody(auth.forgotPasswordSchema),
+  auth.forgotPassword
+);
+apiRouter.post(
+  '/auth/reset-password',
+  authLimiter,
+  validateBody(auth.resetPasswordSchema),
+  auth.resetPassword
+);
 apiRouter.get('/auth/me', requireAuth, auth.getMe);
 apiRouter.put('/auth/me', requireAuth, validateBody(auth.updateProfileSchema), auth.updateMe);
 apiRouter.get('/auth/notifications', requireAuth, auth.getNotificationPreferences);
@@ -53,6 +64,7 @@ apiRouter.delete('/repairs/:id', requireAuth, repair.deleteRepair);
 apiRouter.post('/documents', requireAuth, uploadMiddleware.single('file'), doc.uploadDocument);
 apiRouter.get('/documents', requireAuth, doc.getDocuments);
 apiRouter.get('/documents/:id/download', requireAuth, doc.downloadDocument);
+apiRouter.get('/documents/file/:userId/:subFolder/:fileName', requireAuth, doc.serveLocalDocumentFile);
 apiRouter.delete('/documents/:id', requireAuth, doc.deleteDocument);
 
 // Dashboard & Calendar & OCR
@@ -112,6 +124,6 @@ apiRouter.put(
   family.updateFamilyMember
 );
 apiRouter.delete('/family/members/:id', requireAuth, family.deleteFamilyMember);
-apiRouter.post('/family/assign', requireAuth, family.assignProductToMember);
+apiRouter.post('/family/assign', requireAuth, validateBody(family.assignProductSchema), family.assignProductToMember);
 
 export default apiRouter;

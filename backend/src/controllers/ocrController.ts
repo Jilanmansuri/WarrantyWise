@@ -1,7 +1,7 @@
 import { NextFunction, Response } from 'express';
 import { AuthenticatedRequest } from '../middleware';
-import { parseInvoiceText, runInvoiceOcr } from '../services/ocrService';
-import { AppError } from '../utils';
+import { parseInvoiceText, runInvoiceOcr, runInvoicePdfOcr } from '../services/ocrService';
+import { AppError, verifyMagicBytes } from '../utils';
 
 export async function parseInvoiceImage(
   req: AuthenticatedRequest,
@@ -10,14 +10,19 @@ export async function parseInvoiceImage(
 ): Promise<void> {
   try {
     if (req.file) {
-      if (!req.file.mimetype.startsWith('image/')) {
+      const mime = req.file.mimetype.toLowerCase();
+      if (!verifyMagicBytes(req.file.buffer, mime)) {
         throw new AppError(
-          'OCR scanning requires an image file (JPEG, PNG, or WEBP).',
+          'Unsupported or corrupted file content. Upload a valid JPEG, PNG, WEBP, HEIC, or PDF invoice.',
           400,
-          'IMAGE_REQUIRED'
+          'UNSUPPORTED_FILE_TYPE'
         );
       }
-      const parsed = await runInvoiceOcr(req.file.buffer);
+
+      const parsed =
+        mime === 'application/pdf'
+          ? await runInvoicePdfOcr(req.file.buffer)
+          : await runInvoiceOcr(req.file.buffer);
       res.json({
         success: true,
         data: parsed,

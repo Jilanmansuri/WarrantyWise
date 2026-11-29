@@ -1,3 +1,4 @@
+import zlib from 'zlib';
 import { createWorker } from 'tesseract.js';
 import { env } from '../config/env';
 
@@ -361,6 +362,67 @@ export function parseInvoiceText(rawText: string, confidence = 0, ocrEngine: 'te
     verificationNotice:
       'Please verify all extracted fields—especially the Purchase Date and detected Warranty duration—before saving, as invoices often contain multiple dates or promotional terms.',
   };
+}
+
+function decodePdfLiteralStrings(chunk: string): string[] {
+  const out: string[] = [];
+  const matches = chunk.matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*T[jJ]/g);
+  for (const m of matches) {
+    const text = m[1]
+      .replace(/\\n/g, '\n')
+      .replace(/\\r/g, ' ')
+      .replace(/\\t/g, ' ')
+      .replace(/\\([()\\])/g, '$1')
+      .trim();
+    if (text) out.push(text);
+  }
+  return out;
+}
+
+export function extractTextFromPdfBuffer(pdfBuffer: Buffer): string {
+  const latin = pdfBuffer.toString('latin1');
+  const collected: string[] = [...decodePdfLiteralStrings(latin)];
+
+  const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  for (const m of latin.matchAll(streamRegex)) {
+    const rawStream = Buffer.from(m[1], 'latin1');
+    try {
+      const inflated = zlib.inflateSync(rawStream).toString('latin1');
+      collected.push(...decodePdfLiteralStrings(inflated));
+    } catch {
+      collected.push(...decodePdfLiteralStrings(m[1]));
+    }
+  }
+
+  return Array.from(new Set(collected)).join('\n');
+}
+
+export async function runInvoicePdfOcr(pdfBuffer: Buffer): Promise<ParsedInvoiceResult> {
+  if (env.ocrSpaceApiKey) {
+    try {
+      const formData = new FormData();
+      formData.append('apikey', env.ocrSpaceApiKey);
+      formData.append('language', 'eng');
+      formData.append('filetype', 'PDF');
+      formData.append('file', new Blob([new Uint8Array(pdfBuffer)], { type: 'application/pdf' }), 'invoice.pdf');
+      const response = await fetch('https://api.ocr.space/parse/image', { method: 'POST', body: formData });
+      if (response.ok) {
+        const json = (await response.json()) as {
+          ParsedResults?: Array<{ ParsedText?: string }>;
+          IsErroredOnProcessing?: boolean;
+        };
+        const text = json.ParsedResults?.[0]?.ParsedText || '';
+        if (text.trim().length > 0 && !json.IsErroredOnProcessing) {
+          return parseInvoiceText(text, 85, 'ocr_space');
+        }
+      }
+    } catch {
+      // Fall back to embedded PDF text extraction
+    }
+  }
+
+  const extractedText = extractTextFromPdfBuffer(pdfBuffer);
+  return parseInvoiceText(extractedText, extractedText ? 82 : 0, 'tesseract');
 }
 
 export async function runInvoiceOcr(imageBuffer: Buffer): Promise<ParsedInvoiceResult> {
