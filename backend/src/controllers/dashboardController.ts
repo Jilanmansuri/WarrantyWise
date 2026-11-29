@@ -7,7 +7,7 @@ import { Product } from '../models/Product';
 import { ProductEvent } from '../models/ProductEvent';
 import { Repair } from '../models/Repair';
 import { WarrantyClaim } from '../models/WarrantyClaim';
-import { diffCalendarDays } from '../utils';
+import { diffCalendarDays, extractPopulatedRef } from '../utils';
 import { computeAmcStatus } from './amcController';
 import { serializeProduct } from './productController';
 
@@ -19,13 +19,12 @@ export async function getDashboardStats(
   try {
     const userId = req.userId!;
 
-    const [products, recentRepairs, totalDocuments, amcs, maintenances, claims, recentEvents] =
+    const [products, allRepairs, totalDocuments, amcs, maintenances, claims, recentEvents] =
       await Promise.all([
         Product.find({ userId }).sort({ createdAt: -1 }),
         Repair.find({ userId })
           .populate('productId', 'productName brand modelNumber category')
-          .sort({ repairDate: -1, updatedAt: -1 })
-          .limit(5),
+          .sort({ repairDate: -1, updatedAt: -1 }),
         DocumentModel.countDocuments({ userId }),
         AMC.find({ userId }).populate('productId', 'productName brand'),
         Maintenance.find({ userId }).populate('productId', 'productName brand'),
@@ -35,6 +34,7 @@ export async function getDashboardStats(
           .sort({ createdAt: -1 })
           .limit(8),
       ]);
+    const recentRepairs = allRepairs.slice(0, 5);
 
     const invoiceDocs = await DocumentModel.find({
       userId,
@@ -70,22 +70,39 @@ export async function getDashboardStats(
     const now = new Date();
     const upcomingMaintenanceList = maintenances
       .filter((m) => m.status === 'Scheduled')
-      .map((m) => ({
-        id: m._id.toString(),
-        title: m.title,
-        productId:
-          typeof m.productId === 'object' && m.productId
-            ? String((m.productId as unknown as { _id: unknown })._id)
-            : String(m.productId),
-        productName:
-          typeof m.productId === 'object' && m.productId
-            ? `${(m.productId as unknown as { brand: string; productName: string }).brand} ${(m.productId as unknown as { productName: string }).productName}`
-            : 'Product',
-        nextServiceDate: m.nextServiceDate,
-        daysUntilDue: diffCalendarDays(now, m.nextServiceDate),
-      }))
+      .map((m) => {
+        const ref = extractPopulatedRef(m.productId);
+        return {
+          id: m._id.toString(),
+          title: m.title,
+          productId: ref.id,
+          productName: ref.brand && ref.productName ? `${ref.brand} ${ref.productName}` : 'Product',
+          nextServiceDate: m.nextServiceDate,
+          daysUntilDue: diffCalendarDays(now, m.nextServiceDate),
+        };
+      })
       .filter((m) => m.daysUntilDue <= 30)
       .sort((a, b) => a.daysUntilDue - b.daysUntilDue);
+
+    const totalRepairExpenses = Number(
+      allRepairs.reduce((s, r) => s + Number(r.repairCost || 0), 0).toFixed(2)
+    );
+    const totalMaintenanceExpenses = Number(
+      maintenances
+        .reduce((s, m) => s + (m.history || []).reduce((hs, h) => hs + Number(h.cost || 0), 0), 0)
+        .toFixed(2)
+    );
+    const totalAmcExpenses = Number(
+      amcs.reduce((s, a) => s + Number(a.cost || 0), 0).toFixed(2)
+    );
+    const categoryTotals = new Map<string, { category: string; count: number; totalValue: number }>();
+    for (const p of serialized) {
+      const entry = categoryTotals.get(p.category) || { category: p.category, count: 0, totalValue: 0 };
+      entry.count += 1;
+      entry.totalValue = Number((entry.totalValue + Number(p.purchasePrice || 0)).toFixed(2));
+      categoryTotals.set(p.category, entry);
+    }
+    const categoryDistribution = Array.from(categoryTotals.values()).sort((a, b) => b.count - a.count);
 
     const recentlyAddedProducts = serialized.slice(0, 5);
     const upcomingExpiries = serialized
@@ -141,10 +158,7 @@ export async function getDashboardStats(
           date: a.endDate,
           type: 'amc_expiry',
           title: `AMC Renewal: ${a.providerName}`,
-          productId:
-            typeof a.productId === 'object' && a.productId
-              ? String((a.productId as unknown as { _id: unknown })._id)
-              : String(a.productId),
+          productId: extractPopulatedRef(a.productId).id,
         })),
     ]
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
@@ -159,11 +173,15 @@ export async function getDashboardStats(
           expiringSoon,
           expiredWarranties,
           totalDocuments,
-          totalRepairs: recentRepairs.length,
+          totalRepairs: allRepairs.length,
           activeAmcContracts,
           pendingClaims,
           upcomingMaintenance: upcomingMaintenanceList.length,
+          totalRepairExpenses,
+          totalMaintenanceExpenses,
+          totalAmcExpenses,
         },
+        categoryDistribution,
         recentlyAddedProducts,
         upcomingExpiries,
         recentlyRepairedProducts: recentRepairs,

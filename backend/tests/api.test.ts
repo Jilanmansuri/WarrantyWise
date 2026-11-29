@@ -165,4 +165,139 @@ describe('WarrantyWise REST API Integration', () => {
       .set('Authorization', `Bearer ${userAToken}`);
     expect(delProduct.status).toBe(200);
   });
+
+  it('enforces upload magic-bytes, bad date 400s, duplicate protection, token revocation, and reset lockout', async () => {
+    // 1. Spoofed file upload rejected cleanly with 400
+    const badUpload = await request(app)
+      .post('/api/documents')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .field('title', 'Fake Image')
+      .field('type', 'Other')
+      .attach('file', Buffer.from('not-a-real-jpeg-executable'), {
+        filename: 'fake.jpg',
+        contentType: 'image/jpeg',
+      });
+    expect(badUpload.status).toBe(400);
+
+    // 2. Malformed date returns 400 INVALID_DATE instead of 500
+    const badDateRes = await request(app)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        productName: 'Test Camera',
+        brand: 'Sony',
+        purchaseDate: 'not-a-date',
+        warrantyDurationMonths: 12,
+      });
+    expect(badDateRes.status).toBe(400);
+
+    // 3. Duplicate product serial detection (409) & allowDuplicate bypass
+    const firstProd = await request(app)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        productName: 'Alpha A7',
+        brand: 'Sony',
+        serialNumber: 'DUP-SN-001',
+        purchaseDate: '2026-02-01',
+        purchasePrice: 1800,
+        warrantyDurationMonths: 12,
+      });
+    expect(firstProd.status).toBe(201);
+
+    const dupProd = await request(app)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        productName: 'Alpha A7',
+        brand: 'Sony',
+        serialNumber: 'dup-sn-001',
+        purchaseDate: '2026-02-01',
+        warrantyDurationMonths: 12,
+      });
+    expect(dupProd.status).toBe(409);
+
+    const allowedDup = await request(app)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        productName: 'Alpha A7 Backup',
+        brand: 'Sony',
+        serialNumber: 'DUP-SN-001',
+        purchaseDate: '2026-02-01',
+        warrantyDurationMonths: 12,
+        allowDuplicate: true,
+      });
+    expect(allowedDup.status).toBe(201);
+
+    // 4. Dashboard totalRepairs counts > 5 repairs accurately and computes expenses
+    const createdPid = firstProd.body.data.id;
+    for (let i = 0; i < 6; i += 1) {
+      const rep = await request(app)
+        .post('/api/repairs')
+        .set('Authorization', `Bearer ${userAToken}`)
+        .send({
+          productId: createdPid,
+          repairDate: '2026-05-10',
+          problemDescription: `Sensor cleaning ${i + 1}`,
+          repairCenter: 'Sony Pro Care',
+          repairCost: 25,
+          repairStatus: 'Completed',
+        });
+      expect(rep.status).toBe(201);
+    }
+    const dashRes = await request(app)
+      .get('/api/dashboard/stats')
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect(dashRes.status).toBe(200);
+    expect(dashRes.body.data.stats.totalRepairs).toBe(6);
+    expect(dashRes.body.data.stats.totalRepairExpenses).toBe(150);
+    expect(dashRes.body.data.categoryDistribution.length).toBeGreaterThanOrEqual(1);
+
+    // 5. PDF OCR extraction endpoint works on valid PDF stream
+    const pdfPayload = Buffer.from(
+      '%PDF-1.4\n(TechStore) Tj\n(Invoice No: PDF-991) Tj\n(Purchase Date: 2026-03-14) Tj\n(Grand Total: $499.00) Tj\n%%EOF'
+    );
+    const pdfOcrRes = await request(app)
+      .post('/api/ocr/parse-invoice')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .attach('image', pdfPayload, { filename: 'inv.pdf', contentType: 'application/pdf' });
+    expect(pdfOcrRes.status).toBe(200);
+    expect(pdfOcrRes.body.data.extracted.invoiceNumber).toBe('PDF-991');
+
+    // 6. Family assign validation
+    const badAssign = await request(app)
+      .post('/api/family/assign')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({});
+    expect(badAssign.status).toBe(400);
+
+    // 7. Reset code brute-force lockout & stale JWT invalidation after reset
+    const oldTokenBeforeReset = userAToken;
+    const f1 = await request(app).post('/api/auth/forgot-password').send({ email: 'alice@example.com' });
+    expect(f1.status).toBe(200);
+    for (let i = 0; i < 4; i += 1) {
+      const badCode = await request(app)
+        .post('/api/auth/reset-password')
+        .send({ email: 'alice@example.com', code: '000000', newPassword: 'AnotherPass1!' });
+      expect(badCode.status).toBe(400);
+    }
+    const lockRes = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ email: 'alice@example.com', code: '000000', newPassword: 'AnotherPass1!' });
+    expect(lockRes.status).toBe(429);
+
+    const f2 = await request(app).post('/api/auth/forgot-password').send({ email: 'alice@example.com' });
+    const resetOk = await request(app).post('/api/auth/reset-password').send({
+      email: 'alice@example.com',
+      code: f2.body.data.devResetCode,
+      newPassword: 'FinalPassword9!',
+    });
+    expect(resetOk.status).toBe(200);
+
+    const staleReq = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${oldTokenBeforeReset}`);
+    expect(staleReq.status).toBe(401);
+  });
 });

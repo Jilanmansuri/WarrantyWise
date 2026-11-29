@@ -60,6 +60,7 @@ export const createProductSchema = z.object({
   familyMemberId: z.string().trim().optional().nullable(),
   sharedWithFamily: z.boolean().optional(),
   clientMutationId: z.string().trim().max(100).optional(),
+  allowDuplicate: z.boolean().optional(),
   version: z.coerce.number().int().optional(),
   productImageUrl: z.string().trim().optional(),
   productImageDocumentId: z.string().trim().optional(),
@@ -190,6 +191,32 @@ export async function createProduct(req: AuthenticatedRequest, res: Response, ne
       }
     }
 
+    if (!body.allowDuplicate) {
+      const escapedSerial = body.serialNumber?.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const dupConditions: Record<string, unknown>[] = [];
+      if (escapedSerial) {
+        dupConditions.push({ serialNumber: new RegExp(`^${escapedSerial}$`, 'i') });
+      }
+      if (body.invoiceNumber?.trim()) {
+        dupConditions.push({
+          invoiceNumber: body.invoiceNumber.trim(),
+          brand: body.brand.trim(),
+          productName: body.productName.trim(),
+        });
+      }
+      if (dupConditions.length > 0) {
+        const existingDup = await Product.findOne({ userId, $or: dupConditions }).select('_id productName serialNumber invoiceNumber');
+        if (existingDup) {
+          throw new AppError(
+            `Possible duplicate product "${existingDup.productName}" already exists with matching serial or invoice number.`,
+            409,
+            'DUPLICATE_PRODUCT',
+            { existingProductId: existingDup._id.toString() }
+          );
+        }
+      }
+    }
+
     const dates = calculateWarrantyDates({
       purchaseDate: body.purchaseDate,
       warrantyDurationMonths: body.warrantyDurationMonths,
@@ -255,10 +282,22 @@ export async function createProduct(req: AuthenticatedRequest, res: Response, ne
 export async function getProducts(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const userId = req.userId!;
-    const { search, category, status, familyMemberId, sort = 'purchaseDate_desc' } =
+    const { search, category, status, familyMemberId, includeShared, sort = 'purchaseDate_desc' } =
       req.query as Record<string, string>;
 
-    const filter: Record<string, unknown> = { userId };
+    const ownershipClauses: Record<string, unknown>[] = [{ userId }];
+    if (includeShared === 'true') {
+      const sharedLinks = await FamilyMember.find({
+        linkedUserId: userId,
+        'permissions.canViewWarranties': true,
+      }).select('_id userId');
+      for (const link of sharedLinks) {
+        ownershipClauses.push({ userId: link.userId, familyMemberId: link._id, sharedWithFamily: true });
+      }
+    }
+
+    const filter: Record<string, unknown> =
+      ownershipClauses.length > 1 ? { $or: ownershipClauses } : { userId };
     if (category && category !== 'All') filter.category = category;
     if (familyMemberId && familyMemberId !== 'All') filter.familyMemberId = familyMemberId;
     if (search?.trim()) {
@@ -312,7 +351,7 @@ export async function getProductById(req: AuthenticatedRequest, res: Response, n
       await product.save();
     }
 
-    const [repairs, documents, amcs, maintenances, claims, lifecycle] = await Promise.all([
+    const [repairs, documents, amcs, maintenances, claims] = await Promise.all([
       Repair.find({ productId: product._id }).sort({ repairDate: -1, createdAt: -1 }),
       access.canViewDocuments
         ? DocumentModel.find({ productId: product._id }).sort({ createdAt: -1 })
@@ -320,8 +359,13 @@ export async function getProductById(req: AuthenticatedRequest, res: Response, n
       AMC.find({ productId: product._id }).sort({ endDate: 1 }),
       Maintenance.find({ productId: product._id }).sort({ nextServiceDate: 1 }),
       WarrantyClaim.find({ productId: product._id }).sort({ updatedAt: -1 }),
-      buildProductLifecycleTimeline(product),
     ]);
+    const lifecycle = await buildProductLifecycleTimeline(product, {
+      repairs,
+      maintenances,
+      amcs,
+      claims,
+    });
 
     const hasPurchaseInvoice =
       Boolean(product.invoiceDocumentId) || documents.some((d) => d.type === 'Purchase Invoice');

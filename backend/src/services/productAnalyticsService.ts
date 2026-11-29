@@ -138,7 +138,7 @@ export function computeProductHealthScore(params: {
 }) {
   const now = params.referenceDate || new Date();
   const ageYears = Math.max(0, diffCalendarDays(params.product.purchaseDate, now)) / 365.25;
-  const expectedYears = LIFESPAN_YEARS[params.product.category] || 5;
+  const expectedYears = (params.product.category && LIFESPAN_YEARS[params.product.category]) || 5;
   const ageScore = Math.max(5, Math.round(25 * (1 - Math.min(1.2, ageYears / expectedYears) * 0.65)));
 
   const totalRepairs = params.repairs.length;
@@ -186,8 +186,15 @@ export function computeProductHealthScore(params: {
   };
 }
 
+export const RESALE_ESTIMATE_DISCLAIMER =
+  'Estimated resale range is calculated solely from category age and logged repair history and is not a guaranteed market valuation.';
+
 export function analyzeProductOwnershipCost(params: {
-  product: Pick<IProduct, 'purchaseDate' | 'purchasePrice' | 'currency' | 'extendedWarrantyCost' | 'resalePrice'>;
+  product: Pick<
+    IProduct,
+    'purchaseDate' | 'purchasePrice' | 'currency' | 'extendedWarrantyCost' | 'resalePrice'
+  > &
+    Partial<Pick<IProduct, 'category' | 'lifecycleStatus'>>;
   repairs: Pick<IRepair, 'repairCost'>[];
   maintenances: Pick<IMaintenance, 'history'>[];
   amcs: Pick<IAMC, 'cost'>[];
@@ -209,6 +216,15 @@ export function analyzeProductOwnershipCost(params: {
   const productAgeYears = Number((productAgeDays / 365.25).toFixed(2));
   const averageYearlyOwnershipCost = Number((totalOwnershipCost / Math.max(1, productAgeYears)).toFixed(2));
   const resaleRecoveryAmount = Number(params.product.resalePrice || 0);
+
+  const expectedYears = (params.product.category && LIFESPAN_YEARS[params.product.category]) || 5;
+  const ageFactor = Math.max(0.15, 1 - (productAgeYears / expectedYears) * 0.72);
+  const repairPenalty = Math.max(0.7, 1 - params.repairs.length * 0.05);
+  const estimatedResaleValue =
+    params.product.lifecycleStatus === 'Disposed' || originalPurchasePrice <= 0
+      ? 0
+      : Number((originalPurchasePrice * ageFactor * repairPenalty).toFixed(2));
+
   const denom = totalOwnershipCost > 0 ? totalOwnershipCost : 1;
 
   const raw = [
@@ -231,6 +247,8 @@ export function analyzeProductOwnershipCost(params: {
     productAgeYears,
     averageYearlyOwnershipCost,
     resaleRecoveryAmount,
+    estimatedResaleValue,
+    resaleEstimateDisclaimer: RESALE_ESTIMATE_DISCLAIMER,
     netOwnershipCost: Math.max(0, Number((totalOwnershipCost - resaleRecoveryAmount).toFixed(2))),
     breakdown: raw.map((item) => ({ ...item, percent: Math.round((item.amount / denom) * 100) })),
   };
@@ -248,13 +266,21 @@ export async function recordProductEvent(params: {
   return ProductEvent.create({ ...params, eventDate: params.eventDate || new Date() });
 }
 
-export async function buildProductLifecycleTimeline(product: IProduct) {
+export async function buildProductLifecycleTimeline(
+  product: IProduct,
+  preloaded?: {
+    repairs?: IRepair[];
+    maintenances?: IMaintenance[];
+    amcs?: IAMC[];
+    claims?: IWarrantyClaim[];
+  }
+) {
   const [events, repairs, maintenances, amcs, claims] = await Promise.all([
     ProductEvent.find({ productId: product._id }).sort({ eventDate: -1 }),
-    Repair.find({ productId: product._id }).sort({ repairDate: -1 }),
-    Maintenance.find({ productId: product._id }),
-    AMC.find({ productId: product._id }).sort({ startDate: -1 }),
-    WarrantyClaim.find({ productId: product._id }).sort({ updatedAt: -1 }),
+    preloaded?.repairs ? Promise.resolve(preloaded.repairs) : Repair.find({ productId: product._id }).sort({ repairDate: -1 }),
+    preloaded?.maintenances ? Promise.resolve(preloaded.maintenances) : Maintenance.find({ productId: product._id }),
+    preloaded?.amcs ? Promise.resolve(preloaded.amcs) : AMC.find({ productId: product._id }).sort({ startDate: -1 }),
+    preloaded?.claims ? Promise.resolve(preloaded.claims) : WarrantyClaim.find({ productId: product._id }).sort({ updatedAt: -1 }),
   ]);
 
   const items = [
