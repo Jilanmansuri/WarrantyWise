@@ -3,16 +3,15 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { ActivityIndicator, Button, ProgressBar, TextInput } from 'react-native-paper';
+import { Button, ProgressBar, TextInput } from 'react-native-paper';
 import QRCode from 'react-native-qrcode-svg';
-import { AppCard, CostBreakdownChart, EmptyState, ErrorBanner, OfflineBanner, StatusBadge } from '../../components/ui/Common';
+import { AppCard, AuthImage, CostBreakdownChart, EmptyState, ErrorBanner, LoadingSkeleton, OfflineBanner, StatusBadge } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
 import { extractErrorMessage, productsApi, repairsApi } from '../../services/api';
@@ -213,8 +212,8 @@ export default function ProductDetailScreen() {
 
   if (loading && !product) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={Palette.primary} />
+      <View style={styles.centerPad}>
+        <LoadingSkeleton cards={3} />
       </View>
     );
   }
@@ -248,7 +247,7 @@ export default function ProductDetailScreen() {
         <AppCard>
           <View style={styles.headerRow}>
             {product.productImageUrl ? (
-              <Image source={{ uri: product.productImageUrl }} style={styles.heroImg} />
+              <AuthImage uri={product.productImageUrl} style={styles.heroImg} />
             ) : (
               <View style={styles.heroPlaceholder}>
                 <MaterialCommunityIcons name="devices" size={32} color={Palette.primary} />
@@ -460,6 +459,17 @@ export default function ProductDetailScreen() {
               </View>
             </View>
             <CostBreakdownChart analysis={costAnalysis} hideAmounts={hideAmounts} />
+            {costAnalysis.estimatedResaleValue !== undefined && costAnalysis.estimatedResaleValue > 0 ? (
+              <View style={styles.sugBox}>
+                <Text style={styles.sugTitle}>
+                  Estimated Resale Benchmark:{' '}
+                  {formatCurrency(costAnalysis.estimatedResaleValue, costAnalysis.currency, hideAmounts)}
+                </Text>
+                {costAnalysis.resaleEstimateDisclaimer ? (
+                  <Text style={styles.disclaimerText}>{costAnalysis.resaleEstimateDisclaimer}</Text>
+                ) : null}
+              </View>
+            ) : null}
           </AppCard>
         ) : null}
 

@@ -59,19 +59,16 @@ export default function DocumentVaultScreen() {
     async (isRefresh = false) => {
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
+      const q = search.trim().toLowerCase();
+      const filterCached = (list: DocumentRecord[]) =>
+        list.filter(
+          (d) =>
+            (filterType === 'All' || d.type === filterType) &&
+            (!q || d.title.toLowerCase().includes(q) || d.fileName.toLowerCase().includes(q))
+        );
+
       try {
         setError(null);
-        const filterCached = (list: DocumentRecord[]) => {
-          const q = search.trim().toLowerCase();
-          return list.filter((d) => {
-            if (filterType !== 'All' && d.type !== filterType) return false;
-            if (q && !d.title.toLowerCase().includes(q) && !d.fileName.toLowerCase().includes(q)) {
-              return false;
-            }
-            return true;
-          });
-        };
-
         if (!isOnline && userId) {
           const cachedDocs = await loadCachedSlice<DocumentRecord[]>(userId, 'documents');
           if (cachedDocs) {
@@ -95,14 +92,7 @@ export default function DocumentVaultScreen() {
         if (userId) {
           const cachedDocs = await loadCachedSlice<DocumentRecord[]>(userId, 'documents');
           if (cachedDocs) {
-            const q = search.trim().toLowerCase();
-            setDocuments(
-              cachedDocs.filter(
-                (d) =>
-                  (filterType === 'All' || d.type === filterType) &&
-                  (!q || d.title.toLowerCase().includes(q) || d.fileName.toLowerCase().includes(q))
-              )
-            );
+            setDocuments(filterCached(cachedDocs));
             return;
           }
         }

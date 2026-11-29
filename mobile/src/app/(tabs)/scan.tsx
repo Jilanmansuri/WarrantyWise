@@ -1,5 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { isAxiosError } from 'axios';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
@@ -189,6 +191,58 @@ export default function InvoiceAndQrScannerScreen() {
     }
   };
 
+  const handlePickPdf = async () => {
+    const picked = await DocumentPicker.getDocumentAsync({
+      type: ['application/pdf', 'image/*'],
+      copyToCacheDirectory: true,
+    });
+    if (!picked.canceled && picked.assets[0]) {
+      const asset = picked.assets[0];
+      await processSelectedImage(
+        asset.uri,
+        asset.name || `invoice-${Date.now()}.pdf`,
+        asset.mimeType || 'application/pdf'
+      );
+    }
+  };
+
+  const saveScannedProduct = async (allowDuplicate = false) => {
+    const duration = Number(warrantyMonths);
+    const extMonths = Number(extendedWarrantyMonths);
+    let invoiceDocumentId: string | undefined;
+
+    if (imageUri) {
+      const uploadedDoc = await documentsApi.upload({
+        file: { uri: imageUri, name: imageName, mimeType: imageMime },
+        title: `${brand.trim()} ${productName.trim()} Invoice`,
+        type: 'Purchase Invoice',
+      });
+      invoiceDocumentId = uploadedDoc._id;
+    }
+
+    const created = await productsApi.create({
+      productName: productName.trim(),
+      brand: brand.trim(),
+      modelNumber: modelNumber.trim() || undefined,
+      serialNumber: serialNumber.trim() || undefined,
+      category,
+      purchaseDate,
+      purchasePrice: purchasePrice ? Number(purchasePrice) : undefined,
+      currency,
+      sellerName: sellerName.trim() || undefined,
+      invoiceNumber: invoiceNumber.trim() || undefined,
+      warrantyDurationMonths: Math.round(duration),
+      extendedWarrantyMonths:
+        Number.isFinite(extMonths) && extMonths > 0 ? Math.round(extMonths) : undefined,
+      extendedWarrantyProvider: extendedWarrantyProvider.trim() || undefined,
+      invoiceDocumentId,
+      allowDuplicate,
+    });
+
+    await sendProductAddedNotification(created.productName, created.warrantyEndDate, notificationPreferences);
+    router.replace(`/products/${created.id}`);
+  };
+
   const handleConfirmAndSave = async () => {
     if (!productName.trim()) {
       setError('Product name is required.');
@@ -216,45 +270,31 @@ export default function InvoiceAndQrScannerScreen() {
     setError(null);
     setSaving(true);
     try {
-      let invoiceDocumentId: string | undefined;
-
-      if (imageUri) {
-        const uploadedDoc = await documentsApi.upload({
-          file: { uri: imageUri, name: imageName, mimeType: imageMime },
-          title: `${brand.trim()} ${productName.trim()} Invoice`,
-          type: 'Purchase Invoice',
-        });
-        invoiceDocumentId = uploadedDoc._id;
-      }
-
-      const extMonths = Number(extendedWarrantyMonths);
-      const created = await productsApi.create({
-        productName: productName.trim(),
-        brand: brand.trim(),
-        modelNumber: modelNumber.trim() || undefined,
-        serialNumber: serialNumber.trim() || undefined,
-        category,
-        purchaseDate,
-        purchasePrice: purchasePrice ? Number(purchasePrice) : undefined,
-        currency,
-        sellerName: sellerName.trim() || undefined,
-        invoiceNumber: invoiceNumber.trim() || undefined,
-        warrantyDurationMonths: Math.round(duration),
-        extendedWarrantyMonths:
-          Number.isFinite(extMonths) && extMonths > 0 ? Math.round(extMonths) : undefined,
-        extendedWarrantyProvider: extendedWarrantyProvider.trim() || undefined,
-        invoiceDocumentId,
-      });
-
-      await sendProductAddedNotification(
-        created.productName,
-        created.warrantyEndDate,
-        notificationPreferences
-      );
-
-      router.replace(`/products/${created.id}`);
+      await saveScannedProduct(false);
     } catch (err) {
-      setError(extractErrorMessage(err));
+      const errCode = isAxiosError(err)
+        ? (err.response?.data as { error?: { code?: string } } | undefined)?.error?.code
+        : undefined;
+      if (errCode === 'DUPLICATE_PRODUCT') {
+        Alert.alert(
+          'Possible Duplicate Product',
+          `${extractErrorMessage(err)}\n\nDo you still want to save this as a new product?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Save Anyway',
+              onPress: () => {
+                setSaving(true);
+                void saveScannedProduct(true)
+                  .catch((e) => setError(extractErrorMessage(e)))
+                  .finally(() => setSaving(false));
+              },
+            },
+          ]
+        );
+      } else {
+        setError(extractErrorMessage(err));
+      }
     } finally {
       setSaving(false);
     }
@@ -336,12 +376,30 @@ export default function InvoiceAndQrScannerScreen() {
               >
                 Gallery
               </Button>
+              <Button
+                mode="outlined"
+                icon="file-pdf-box"
+                textColor={Palette.primary}
+                onPress={handlePickPdf}
+                style={styles.flexBtn}
+              >
+                PDF
+              </Button>
             </View>
 
             {imageUri ? (
-              <View style={styles.previewWrap}>
-                <Image source={{ uri: imageUri }} style={styles.previewImg} resizeMode="contain" />
-              </View>
+              imageMime === 'application/pdf' ? (
+                <View style={styles.ocrLoading}>
+                  <MaterialCommunityIcons name="file-pdf-box" size={24} color={Palette.primary} />
+                  <Text style={styles.ocrLoadingText} numberOfLines={1}>
+                    PDF Selected: {imageName}
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.previewWrap}>
+                  <Image source={{ uri: imageUri }} style={styles.previewImg} resizeMode="contain" />
+                </View>
+              )
             ) : null}
 
             {scanningOcr ? (

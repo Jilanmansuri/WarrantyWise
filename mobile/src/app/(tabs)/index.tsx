@@ -1,16 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { ActivityIndicator } from 'react-native-paper';
-import { AppCard, EmptyState, ErrorBanner, OfflineBanner, StatCard, StatusBadge } from '../../components/ui/Common';
+import { View, Text, Pressable, RefreshControl, ScrollView, StyleSheet } from 'react-native';
+import { AppCard, EmptyState, ErrorBanner, LoadingSkeleton, OfflineBanner, StatCard, StatusBadge } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
 import {
@@ -168,9 +160,7 @@ export default function DashboardScreen() {
       {error ? <ErrorBanner message={error} onRetry={() => void loadDashboard(false)} /> : null}
 
       {loading && !data ? (
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color={Palette.primary} />
-        </View>
+        <LoadingSkeleton cards={4} />
       ) : (
         <>
           {/* Enhanced Statistics Grid */}
@@ -234,6 +224,44 @@ export default function DashboardScreen() {
               onPress={() => router.push('/maintenance')}
             />
           </View>
+
+          {/* Expense Summary & Category Distribution */}
+          <AppCard style={styles.expenseCard}>
+            <Text style={styles.sectionTitle}>Ownership Expenses Overview</Text>
+            <View style={styles.expenseRow}>
+              <View style={styles.expenseCell}>
+                <Text style={styles.expenseLabel}>Repairs ({stats.totalRepairs})</Text>
+                <Text style={styles.expenseVal}>
+                  {formatCurrency(stats.totalRepairExpenses || 0, 'USD', user?.privacyHideAmounts)}
+                </Text>
+              </View>
+              <View style={styles.expenseCell}>
+                <Text style={styles.expenseLabel}>Maintenance</Text>
+                <Text style={styles.expenseVal}>
+                  {formatCurrency(stats.totalMaintenanceExpenses || 0, 'USD', user?.privacyHideAmounts)}
+                </Text>
+              </View>
+              <View style={styles.expenseCell}>
+                <Text style={styles.expenseLabel}>AMC Plans</Text>
+                <Text style={styles.expenseVal}>
+                  {formatCurrency(stats.totalAmcExpenses || 0, 'USD', user?.privacyHideAmounts)}
+                </Text>
+              </View>
+            </View>
+            {data?.categoryDistribution && data.categoryDistribution.length > 0 ? (
+              <View style={styles.catDistWrap}>
+                <Text style={styles.catDistTitle}>Category Distribution</Text>
+                {data.categoryDistribution.slice(0, 5).map((item) => (
+                  <View key={item.category} style={styles.catDistRow}>
+                    <Text style={styles.catDistName} numberOfLines={1}>{item.category}</Text>
+                    <Text style={styles.catDistMeta}>
+                      {item.count} item(s) • {formatCurrency(item.totalValue, 'USD', user?.privacyHideAmounts)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </AppCard>
 
           {/* Lifecycle Modules & Quick Actions */}
           <Text style={styles.sectionTitle}>Quick Actions &amp; Modules</Text>
@@ -542,4 +570,14 @@ const styles = StyleSheet.create({
   listInfo: { flex: 1 },
   listTitle: { fontSize: 14, fontWeight: '700', color: Palette.textPrimary, marginBottom: 2 },
   listMeta: { fontSize: 12, color: Palette.textSecondary },
+  expenseCard: { marginBottom: Spacing.xl },
+  expenseRow: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.xs },
+  expenseCell: { flex: 1, backgroundColor: Palette.surfaceMuted, padding: Spacing.sm, borderRadius: Radii.sm, borderWidth: 1, borderColor: Palette.border },
+  expenseLabel: { fontSize: 11, color: Palette.textMuted, fontWeight: '600' },
+  expenseVal: { fontSize: 14, fontWeight: '800', color: Palette.primary, marginTop: 2 },
+  catDistWrap: { marginTop: Spacing.md, paddingTop: Spacing.sm, borderTopWidth: 1, borderTopColor: Palette.border, gap: 4 },
+  catDistTitle: { fontSize: 12, fontWeight: '700', color: Palette.textSecondary, marginBottom: 2 },
+  catDistRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  catDistName: { fontSize: 12, fontWeight: '600', color: Palette.textPrimary, flex: 1 },
+  catDistMeta: { fontSize: 12, color: Palette.textSecondary },
 });

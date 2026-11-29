@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -11,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { ActivityIndicator, Button, Chip, Switch } from 'react-native-paper';
-import { AppCard, ErrorBanner, FormContainer, FormInput } from '../../components/ui/Common';
+import { AppCard, AuthImage, ErrorBanner, FormContainer, FormInput } from '../../components/ui/Common';
 import { DatePickerField } from '../../components/ui/DatePickerField';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -210,79 +211,109 @@ export default function ProductFormScreen() {
       let productImageDocumentId: string | undefined;
       let invoiceDocumentId: string | undefined = existingInvoiceDocId;
 
-      if (productImageAsset) {
-        const uploadedImg = await documentsApi.upload({
-          file: productImageAsset,
-          title: `${brand.trim()} ${productName.trim()} Photo`,
-          type: 'Other',
-          productId: id,
-        });
-        productImageDocumentId = uploadedImg._id;
-      }
+        if (productImageAsset) {
+          const uploadedImg = await documentsApi.upload({
+            file: productImageAsset,
+            title: `${brand.trim()} ${productName.trim()} Photo`,
+            type: 'Other',
+            productId: id,
+          });
+          productImageDocumentId = uploadedImg._id;
+        }
 
-      if (invoiceAsset) {
-        const uploadedInv = await documentsApi.upload({
-          file: invoiceAsset,
-          title: `${brand.trim()} ${productName.trim()} Invoice`,
-          type: 'Purchase Invoice',
-          productId: id,
-        });
-        invoiceDocumentId = uploadedInv._id;
-      }
+        if (invoiceAsset) {
+          const uploadedInv = await documentsApi.upload({
+            file: invoiceAsset,
+            title: `${brand.trim()} ${productName.trim()} Invoice`,
+            type: 'Purchase Invoice',
+            productId: id,
+          });
+          invoiceDocumentId = uploadedInv._id;
+        }
 
-      const payload = {
-        productName: productName.trim(),
-        brand: brand.trim(),
-        modelNumber: modelNumber.trim() || undefined,
-        serialNumber: serialNumber.trim() || undefined,
-        category,
-        purchaseDate,
-        purchasePrice: purchasePrice ? Number(purchasePrice) : undefined,
-        currency,
-        sellerName: sellerName.trim() || undefined,
-        invoiceNumber: invoiceNumber.trim() || undefined,
-        warrantyDurationMonths: Math.round(months),
-        warrantyStartDate,
-        warrantyEndDate: customEndDateEnabled ? warrantyEndDate : undefined,
-        extendedWarrantyProvider: hasExtendedWarranty
-          ? extendedWarrantyProvider.trim() || undefined
-          : undefined,
-        extendedWarrantyMonths: hasExtendedWarranty
-          ? Math.max(0, Math.round(Number(extendedWarrantyMonths || 0)))
-          : isEditing
-            ? 0
+        const savePayload = {
+          productName: productName.trim(),
+          brand: brand.trim(),
+          modelNumber: modelNumber.trim() || undefined,
+          serialNumber: serialNumber.trim() || undefined,
+          category,
+          purchaseDate,
+          purchasePrice: purchasePrice ? Number(purchasePrice) : undefined,
+          currency,
+          sellerName: sellerName.trim() || undefined,
+          invoiceNumber: invoiceNumber.trim() || undefined,
+          warrantyDurationMonths: Math.round(months),
+          warrantyStartDate,
+          warrantyEndDate: customEndDateEnabled ? warrantyEndDate : undefined,
+          extendedWarrantyProvider: hasExtendedWarranty
+            ? extendedWarrantyProvider.trim() || undefined
             : undefined,
-        extendedWarrantyCost:
-          hasExtendedWarranty && extendedWarrantyCost ? Number(extendedWarrantyCost) : undefined,
-        warrantyTransferable,
-        transferredToName: transferredToName.trim() || undefined,
-        transferredToEmail: transferredToEmail.trim() || undefined,
-        transferredAt: transferredToName.trim() ? toIsoDateOnly(new Date()) : undefined,
-        lifecycleStatus,
-        resalePrice: lifecycleStatus === 'Resold' && resalePrice ? Number(resalePrice) : undefined,
-        resaleDate: lifecycleStatus === 'Resold' ? resaleDate : undefined,
-        resaleBuyerName: lifecycleStatus === 'Resold' ? resaleBuyerName.trim() || undefined : undefined,
-        disposalDate: lifecycleStatus === 'Disposed' ? toIsoDateOnly(new Date()) : undefined,
-        disposalMethod: lifecycleStatus === 'Disposed' ? disposalMethod.trim() || undefined : undefined,
-        familyMemberId: familyMemberId || null,
-        sharedWithFamily: Boolean(familyMemberId && sharedWithFamily),
-        productImageDocumentId,
-        invoiceDocumentId,
-        additionalNotes: additionalNotes.trim() || undefined,
-      };
+          extendedWarrantyMonths: hasExtendedWarranty
+            ? Math.max(0, Math.round(Number(extendedWarrantyMonths || 0)))
+            : isEditing
+              ? 0
+              : undefined,
+          extendedWarrantyCost:
+            hasExtendedWarranty && extendedWarrantyCost ? Number(extendedWarrantyCost) : undefined,
+          warrantyTransferable,
+          transferredToName: transferredToName.trim() || undefined,
+          transferredToEmail: transferredToEmail.trim() || undefined,
+          transferredAt: transferredToName.trim() ? toIsoDateOnly(new Date()) : undefined,
+          lifecycleStatus,
+          resalePrice: lifecycleStatus === 'Resold' && resalePrice ? Number(resalePrice) : undefined,
+          resaleDate: lifecycleStatus === 'Resold' ? resaleDate : undefined,
+          resaleBuyerName: lifecycleStatus === 'Resold' ? resaleBuyerName.trim() || undefined : undefined,
+          disposalDate: lifecycleStatus === 'Disposed' ? toIsoDateOnly(new Date()) : undefined,
+          disposalMethod: lifecycleStatus === 'Disposed' ? disposalMethod.trim() || undefined : undefined,
+          familyMemberId: familyMemberId || null,
+          sharedWithFamily: Boolean(familyMemberId && sharedWithFamily),
+          productImageDocumentId,
+          invoiceDocumentId,
+          additionalNotes: additionalNotes.trim() || undefined,
+        };
 
-      if (isEditing && id) {
-        await productsApi.update(id, payload);
-        router.replace(`/products/${id}`);
-      } else {
-        const created = await productsApi.create(payload);
-        await sendProductAddedNotification(
-          created.productName,
-          created.warrantyEndDate,
-          notificationPreferences
-        );
-        router.replace(`/products/${created.id}`);
-      }
+        const persist = async (allowDuplicate = false) => {
+          if (isEditing && id) {
+            await productsApi.update(id, savePayload);
+            router.replace(`/products/${id}`);
+          } else {
+            const created = await productsApi.create({ ...savePayload, allowDuplicate });
+            await sendProductAddedNotification(
+              created.productName,
+              created.warrantyEndDate,
+              notificationPreferences
+            );
+            router.replace(`/products/${created.id}`);
+          }
+        };
+
+        try {
+          await persist(false);
+        } catch (err) {
+          const errCode = isAxiosError(err)
+            ? (err.response?.data as { error?: { code?: string } } | undefined)?.error?.code
+            : undefined;
+          if (errCode === 'DUPLICATE_PRODUCT' && !isEditing) {
+            Alert.alert(
+              'Possible Duplicate Product',
+              `${extractErrorMessage(err)}\n\nDo you still want to save this product?`,
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Save Anyway',
+                  onPress: () => {
+                    setSaving(true);
+                    void persist(true)
+                      .catch((e) => setError(extractErrorMessage(e)))
+                      .finally(() => setSaving(false));
+                  },
+                },
+              ]
+            );
+            return;
+          }
+          throw err;
+        }
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
@@ -504,8 +535,10 @@ export default function ProductFormScreen() {
             </Button>
           </View>
 
-          {productImageAsset?.uri || existingImageUrl ? (
-            <Image source={{ uri: productImageAsset?.uri || existingImageUrl }} style={styles.previewImg} />
+          {productImageAsset?.uri ? (
+            <Image source={{ uri: productImageAsset.uri }} style={styles.previewImg} />
+          ) : existingImageUrl ? (
+            <AuthImage uri={existingImageUrl} style={styles.previewImg} />
           ) : null}
 
           {invoiceAsset ? (
