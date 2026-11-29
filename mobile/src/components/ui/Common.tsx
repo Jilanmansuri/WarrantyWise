@@ -12,10 +12,13 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { Button } from 'react-native-paper';
+import { Button, TextInput, TextInputProps } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Rect } from 'react-native-svg';
 import { useOffline } from '../../context/OfflineContext';
 import { CardShadow, Palette, Radii, Spacing } from '../../theme/tokens';
-import { RepairStatus, WarrantyStatus } from '../../types';
+import { CostAnalysisResult, RepairStatus, WarrantyStatus } from '../../types';
+import { formatCurrency } from '../../utils/dateUtils';
 
 export function AppCard({
   children,
@@ -184,6 +187,21 @@ export function OfflineBanner() {
   );
 }
 
+export function FormInput({
+  half,
+  style,
+  ...props
+}: TextInputProps & { half?: boolean }) {
+  return (
+    <TextInput
+      mode="outlined"
+      style={[styles.formInput, half && { flex: 1 }, style]}
+      outlineStyle={styles.formOutline}
+      {...props}
+    />
+  );
+}
+
 export function FormContainer({
   children,
   contentContainerStyle,
@@ -191,6 +209,7 @@ export function FormContainer({
   children: React.ReactNode;
   contentContainerStyle?: StyleProp<ViewStyle>;
 }) {
+  const insets = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView
       style={styles.formFlex}
@@ -199,12 +218,64 @@ export function FormContainer({
     >
       <ScrollView
         style={styles.formContainer}
-        contentContainerStyle={[styles.formContent, contentContainerStyle]}
+        contentContainerStyle={[
+          styles.formContent,
+          { paddingBottom: Spacing.xxxl + insets.bottom },
+          contentContainerStyle,
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         {children}
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+export function CostBreakdownChart({
+  analysis,
+  hideAmounts = false,
+}: {
+  analysis: CostAnalysisResult;
+  hideAmounts?: boolean;
+}) {
+  const total = analysis.totalOwnershipCost || 1;
+  const barWidth = 300;
+  const segments = analysis.breakdown
+    .filter((b) => b.amount > 0)
+    .reduce<{ key: string; x: number; width: number; color: string }[]>((acc, item) => {
+      const prev = acc[acc.length - 1];
+      const x = prev ? prev.x + prev.width : 0;
+      acc.push({ key: item.key, x, width: Math.max(4, (item.amount / total) * barWidth), color: item.color });
+      return acc;
+    }, []);
+
+  return (
+    <View style={{ marginTop: Spacing.sm }}>
+      {segments.length > 0 ? (
+        <View style={styles.chartBarWrap}>
+          <Svg width="100%" height={18} viewBox={`0 0 ${barWidth} 18`}>
+            {segments.map((seg) => (
+              <Rect key={seg.key} x={seg.x} y={0} width={seg.width} height={18} rx={3} fill={seg.color} />
+            ))}
+          </Svg>
+        </View>
+      ) : (
+        <View style={styles.chartEmpty} />
+      )}
+      <View style={{ gap: 8 }}>
+        {analysis.breakdown.map((item) => (
+          <View key={item.key} style={styles.chartLegendRow}>
+            <View style={styles.chartLegendLeft}>
+              <View style={[styles.chartSwatch, { backgroundColor: item.color }]} />
+              <Text style={styles.chartLegendLabel}>{item.label}</Text>
+            </View>
+            <Text style={styles.chartLegendVal}>
+              {formatCurrency(item.amount, analysis.currency, hideAmounts)} ({item.percent}%)
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -309,4 +380,13 @@ const styles = StyleSheet.create({
   formFlex: { flex: 1, backgroundColor: Palette.background },
   formContainer: { flex: 1, backgroundColor: Palette.background },
   formContent: { padding: Spacing.lg, paddingBottom: Spacing.xxxl },
+  formInput: { marginBottom: Spacing.md, backgroundColor: Palette.surface },
+  formOutline: { borderRadius: Radii.md },
+  chartBarWrap: { borderRadius: Radii.sm, overflow: 'hidden', backgroundColor: Palette.surfaceMuted, marginBottom: Spacing.md },
+  chartEmpty: { height: 14, borderRadius: Radii.sm, backgroundColor: Palette.border, marginBottom: Spacing.md },
+  chartLegendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  chartLegendLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  chartSwatch: { width: 10, height: 10, borderRadius: 3 },
+  chartLegendLabel: { fontSize: 13, color: Palette.textSecondary, fontWeight: '500' },
+  chartLegendVal: { fontSize: 13, color: Palette.textPrimary, fontWeight: '700' },
 });

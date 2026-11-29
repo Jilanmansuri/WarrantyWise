@@ -2,7 +2,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { isAxiosError } from 'axios';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { maintenanceApi, productsApi } from '../services/api';
+import { discoverWorkingApiUrl, maintenanceApi, productsApi } from '../services/api';
 import {
   OfflineMutation,
   enqueueOfflineMutation,
@@ -136,6 +136,9 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = NetInfo.addEventListener((state) => {
       const online = Boolean(state.isConnected && state.isInternetReachable !== false);
       setIsOnline(online);
+      if (online) {
+        void discoverWorkingApiUrl({ forceSubnetScan: true });
+      }
     });
     return () => unsubscribe();
   }, []);
