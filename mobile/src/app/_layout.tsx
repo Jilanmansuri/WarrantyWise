@@ -1,8 +1,9 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import * as Updates from 'expo-updates';
 import React, { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
+import { Alert, useColorScheme } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../context/AuthContext';
@@ -19,6 +20,32 @@ function AppShell() {
   useEffect(() => {
     if (!isLoading) SplashScreen.hideAsync().catch(() => undefined);
   }, [isLoading]);
+
+  useEffect(() => {
+    if (__DEV__ || !Updates.isEnabled) return;
+    let active = true;
+    (async () => {
+      try {
+        const result = await Updates.checkForUpdateAsync();
+        if (!result.isAvailable || !active) return;
+        await Updates.fetchUpdateAsync();
+        if (!active) return;
+        Alert.alert(
+          'Update Available',
+          'A new WarrantyWise update has been downloaded. Restart now to apply it?',
+          [
+            { text: 'Later', style: 'cancel' },
+            { text: 'Restart Now', onPress: () => void Updates.reloadAsync() },
+          ]
+        );
+      } catch {
+        // Non-blocking background OTA check
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <PaperProvider theme={isDark ? darkPaperTheme : paperTheme}>

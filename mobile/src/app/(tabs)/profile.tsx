@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import * as Updates from 'expo-updates';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
@@ -40,6 +41,38 @@ export default function ProfileScreen() {
   const [apiModalOpen, setApiModalOpen] = useState(false);
   const [apiUrl, setApiUrl] = useState('');
   const [scanningApi, setScanningApi] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+
+  const handleCheckOtaUpdate = async () => {
+    if (__DEV__ || !Updates.isEnabled) {
+      Alert.alert(
+        'OTA Updates',
+        `Over-the-air updates run on EAS preview/production builds.\nChannel: ${Updates.channel || 'development'}`
+      );
+      return;
+    }
+    setCheckingUpdate(true);
+    try {
+      const check = await Updates.checkForUpdateAsync();
+      if (!check.isAvailable) {
+        Alert.alert('Up to Date', 'WarrantyWise is already running the latest update.');
+        return;
+      }
+      await Updates.fetchUpdateAsync();
+      Alert.alert(
+        'Update Downloaded',
+        'A new update is ready. Restart WarrantyWise now to apply it?',
+        [
+          { text: 'Later', style: 'cancel' },
+          { text: 'Restart Now', onPress: () => void Updates.reloadAsync() },
+        ]
+      );
+    } catch (err) {
+      Alert.alert('Update Check Failed', extractErrorMessage(err));
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   useEffect(() => {
     void resolveApiBaseUrl().then(setApiUrl);
@@ -285,6 +318,20 @@ export default function ProfileScreen() {
           title="Backend API Server URL"
           subtitle={apiUrl}
           onPress={() => setApiModalOpen(true)}
+        />
+        <MenuRow
+          icon="cloud-download-outline"
+          iconColor="#1D4ED8"
+          iconBg="#DBEAFE"
+          title="Check for App Updates"
+          subtitle={
+            checkingUpdate
+              ? 'Checking for OTA updates...'
+              : Updates.channel
+                ? `OTA Channel: ${Updates.channel}`
+                : 'Fetch latest over-the-air update'
+          }
+          onPress={() => void handleCheckOtaUpdate()}
         />
         <MenuRow
           icon="information-outline"
