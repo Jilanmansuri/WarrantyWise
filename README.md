@@ -66,8 +66,10 @@ db.products.updateMany(
 ### Backend (`backend/.env`)
 | Variable | Description | Default |
 |---|---|---|
+| `HOST` | Bind host (`0.0.0.0` accepts LAN device connections) | `0.0.0.0` |
 | `PORT` | Express API port | `5000` |
 | `NODE_ENV` | `development` \| `production` \| `test` | `development` |
+| `CORS_ORIGIN` | Optional comma-separated web origins allowlist | — |
 | `MONGODB_URI` | MongoDB connection URI | `mongodb://127.0.0.1:27017/warrantywise` |
 | `JWT_SECRET` | Secret for signing JWT tokens (required in production) | — |
 | `JWT_EXPIRES_IN` | JWT expiration window | `7d` |
@@ -85,6 +87,7 @@ db.products.updateMany(
 
 ## REST API Endpoints
 
+- **Health & Discovery**: `GET /health`, `GET /api/health`
 - **Auth**: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `GET /api/auth/me`, `PUT /api/auth/me`, `GET /api/auth/notifications`, `PUT /api/auth/notifications`
 - **Products & Lifecycle**:
   - `POST /api/products`, `GET /api/products`, `GET /api/products/:id`, `PUT /api/products/:id`, `DELETE /api/products/:id`
