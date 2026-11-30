@@ -47,6 +47,12 @@ export async function downloadDocumentToDevice(
         return cachedUri;
       }
     }
+    const rawMsg = err instanceof Error ? err.message : '';
+    if (rawMsg.includes('404')) {
+      throw new Error(
+        'Document file was not found on the server (404). Please remove and re-upload this file.'
+      );
+    }
     throw err;
   }
 }
