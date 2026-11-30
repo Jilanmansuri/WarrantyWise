@@ -597,12 +597,13 @@ export default function DashboardScreen() {
 
 const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Palette.background },
-  content: { padding: Spacing.lg, paddingBottom: Spacing.xxxl },
+  content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md, paddingBottom: Spacing.xxxl },
   greetingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: Spacing.lg,
+    gap: Spacing.md,
+    marginBottom: Spacing.md,
   },
   greetingTextWrap: { flex: 1 },
   greetingSub: { fontSize: 13, color: Palette.textSecondary, fontWeight: '600' },

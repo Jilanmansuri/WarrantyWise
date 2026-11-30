@@ -6,6 +6,7 @@ import React, { useEffect } from 'react';
 import { Alert } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { DrawerProvider } from '../components/ui/AppDrawer';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { OfflineProvider } from '../context/OfflineContext';
 import { ThemeProvider, useAppTheme } from '../context/ThemeContext';
@@ -86,7 +87,9 @@ export default function RootLayout() {
       <AuthProvider>
         <ThemeProvider>
           <OfflineProvider>
-            <AppShell />
+            <DrawerProvider>
+              <AppShell />
+            </DrawerProvider>
           </OfflineProvider>
         </ThemeProvider>
       </AuthProvider>

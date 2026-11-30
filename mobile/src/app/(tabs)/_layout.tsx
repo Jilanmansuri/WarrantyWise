@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
 import React from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useDrawer } from '../../components/ui/AppDrawer';
 import { BrandLogo } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
@@ -10,6 +11,7 @@ import { CardShadow, Radii, Spacing, ThemePalette } from '../../theme/tokens';
 
 export default function TabsLayout() {
   const { user, isLoading } = useAuth();
+  const { openDrawer } = useDrawer();
   const { colors } = useAppTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -22,12 +24,22 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
+        headerLeft: () => (
+          <Pressable
+            onPress={openDrawer}
+            style={({ pressed }) => [styles.menuBtn, pressed && { opacity: 0.72 }]}
+            accessibilityLabel="Open navigation drawer"
+          >
+            <MaterialCommunityIcons name="menu" size={23} color={colors.primary} />
+          </Pressable>
+        ),
         headerStyle: {
           backgroundColor: colors.surface,
           elevation: 0,
           shadowOpacity: 0,
           borderBottomWidth: 1,
           borderBottomColor: colors.border,
+          height: 56 + insets.top,
         },
         headerTitleStyle: {
           color: colors.primary,
@@ -56,10 +68,22 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Home',
+          headerTitleAlign: 'left',
+          headerTitleContainerStyle: { marginHorizontal: 0 },
+          headerStyle: {
+            backgroundColor: colors.surface,
+            elevation: 0,
+            shadowOpacity: 0,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
+            height: 58 + insets.top,
+          },
           headerTitle: () => (
             <View style={styles.brandTitleRow}>
-              <BrandLogo size={28} framed />
-              <Text style={styles.brandTitleText}>WarrantyWise</Text>
+              <BrandLogo size={44} framed />
+              <Text style={styles.brandTitleText} numberOfLines={1}>
+                WarrantyWise
+              </Text>
             </View>
           ),
           tabBarIcon: ({ color, focused }) => (
@@ -124,13 +148,24 @@ export default function TabsLayout() {
 }
 
 const createStyles = (Palette: ThemePalette) => StyleSheet.create({
+  menuBtn: {
+    marginLeft: Spacing.lg,
+    width: 38,
+    height: 38,
+    borderRadius: Radii.md,
+    backgroundColor: Palette.surfaceMuted,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   brandTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: 10,
   },
   brandTitleText: {
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: '800',
     color: Palette.primary,
     letterSpacing: -0.4,
