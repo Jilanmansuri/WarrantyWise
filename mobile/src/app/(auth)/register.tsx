@@ -12,11 +12,14 @@ import { Button, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppCard, BrandLogo, ErrorBanner } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
-import { Palette, Radii, Spacing } from '../../theme/tokens';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
+import { Radii, Spacing, ThemePalette } from '../../theme/tokens';
 
 export default function RegisterScreen() {
   const router = useRouter();
   const { signUp } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -143,7 +146,7 @@ export default function RegisterScreen() {
               onPress={handleRegister}
               loading={submitting}
               disabled={submitting}
-              buttonColor={Palette.primary}
+              buttonColor={colors.buttonBg}
               style={styles.submitBtn}
               contentStyle={styles.submitContent}
             >
@@ -156,7 +159,7 @@ export default function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: Palette.background,

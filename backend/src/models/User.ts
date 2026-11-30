@@ -6,7 +6,7 @@ export interface IUser extends MongooseDocument {
   passwordHash: string;
   phone?: string;
   avatarUrl?: string;
-  themePreference: 'light' | 'system';
+  themePreference: 'light' | 'dark' | 'system';
   privacyHideAmounts: boolean;
   privacyBiometricLock: boolean;
   tokenVersion: number;
@@ -50,7 +50,7 @@ const userSchema = new Schema<IUser>(
     },
     themePreference: {
       type: String,
-      enum: ['light', 'system'],
+      enum: ['light', 'dark', 'system'],
       default: 'light',
     },
     privacyHideAmounts: {

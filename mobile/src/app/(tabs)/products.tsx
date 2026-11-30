@@ -23,9 +23,10 @@ import {
 } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
 import { extractErrorMessage, productsApi } from '../../services/api';
 import { loadCachedSlice, saveCachedSlice } from '../../services/storage';
-import { CardShadow, Palette, Radii, Spacing } from '../../theme/tokens';
+import { CardShadow, Radii, Spacing, ThemePalette } from '../../theme/tokens';
 import { PRODUCT_CATEGORIES, Product } from '../../types';
 import { formatCurrency, formatReadableDate } from '../../utils/dateUtils';
 
@@ -36,17 +37,19 @@ const SORT_OPTIONS = [
   { key: 'expiry_asc', label: 'Expiring Soonest' },
 ] as const;
 
-function getStatusAccent(status: string): string {
-  if (status === 'Active') return Palette.success;
-  if (status === 'Expiring Soon') return Palette.warning;
-  if (status === 'Expired') return Palette.danger;
-  return Palette.primaryAccent;
+function getStatusAccent(status: string, colors: ThemePalette): string {
+  if (status === 'Active') return colors.success;
+  if (status === 'Expiring Soon') return colors.warning;
+  if (status === 'Expired') return colors.danger;
+  return colors.primaryAccent;
 }
 
 export default function ProductsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ status?: string }>();
   const { user } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const userId = user?.id;
   const { isOnline } = useOffline();
 
@@ -208,7 +211,7 @@ export default function ProductsScreen() {
               <MaterialCommunityIcons
                 name="sort-variant"
                 size={13}
-                color={sort === opt.key ? '#FFFFFF' : Palette.textSecondary}
+                color={sort === opt.key ? '#FFFFFF' : colors.textSecondary}
               />
               <Text style={[styles.compactPillText, sort === opt.key && styles.compactPillTextActive]}>
                 {opt.label}
@@ -222,7 +225,7 @@ export default function ProductsScreen() {
             <MaterialCommunityIcons
               name="account-group-outline"
               size={13}
-              color={includeShared ? '#FFFFFF' : Palette.textSecondary}
+              color={includeShared ? '#FFFFFF' : colors.textSecondary}
             />
             <Text style={[styles.compactPillText, includeShared && styles.compactPillTextActive]}>
               Family
@@ -271,7 +274,7 @@ export default function ProductsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => void fetchProducts(true)}
-              tintColor={Palette.primary}
+              tintColor={colors.primary}
             />
           }
           ListHeaderComponent={
@@ -316,20 +319,20 @@ export default function ProductsScreen() {
             />
           }
           renderItem={({ item }) => {
-            const accent = getStatusAccent(item.warrantyMetrics.warrantyStatus);
+            const accent = getStatusAccent(item.warrantyMetrics.warrantyStatus, colors);
             const score = item.claimReadiness.score;
             const scoreBg =
               score >= 80
-                ? Palette.successBg
+                ? colors.successBg
                 : score >= 50
-                  ? Palette.warningBg
-                  : Palette.surfaceMuted;
+                  ? colors.warningBg
+                  : colors.surfaceMuted;
             const scoreFg =
               score >= 80
-                ? Palette.success
+                ? colors.success
                 : score >= 50
-                  ? Palette.warning
-                  : Palette.textSecondary;
+                  ? colors.warning
+                  : colors.textSecondary;
             const pct = Math.max(0, Math.min(100, item.warrantyMetrics.progressPercent));
 
             return (
@@ -349,7 +352,7 @@ export default function ProductsScreen() {
                             <MaterialCommunityIcons
                               name={getCategoryIcon(item.category)}
                               size={25}
-                              color={Palette.primary}
+                              color={colors.primary}
                             />
                           </View>
                         )}
@@ -408,7 +411,7 @@ export default function ProductsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Palette.background },
   pressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
   topSection: {
@@ -439,7 +442,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: Radii.md,
-    backgroundColor: Palette.primary,
+    backgroundColor: Palette.buttonBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -457,8 +460,8 @@ const styles = StyleSheet.create({
     borderColor: Palette.border,
   },
   statusPillActive: {
-    backgroundColor: Palette.primary,
-    borderColor: Palette.primary,
+    backgroundColor: Palette.buttonBg,
+    borderColor: Palette.buttonBg,
   },
   statusPillText: { fontSize: 12, fontWeight: '700', color: Palette.textSecondary },
   statusPillTextActive: { color: '#FFFFFF' },
@@ -481,8 +484,8 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.surface,
   },
   compactPillActive: {
-    backgroundColor: Palette.primary,
-    borderColor: Palette.primary,
+    backgroundColor: Palette.buttonBg,
+    borderColor: Palette.buttonBg,
   },
   compactPillText: { fontSize: 11, fontWeight: '600', color: Palette.textSecondary },
   compactPillTextActive: { color: '#FFFFFF' },

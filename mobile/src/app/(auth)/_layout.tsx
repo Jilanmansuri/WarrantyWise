@@ -1,15 +1,16 @@
 import { Stack } from 'expo-router';
 import React from 'react';
-import { Palette } from '../../theme/tokens';
+import { useAppTheme } from '../../context/ThemeContext';
 
 export default function AuthLayout() {
+  const { colors } = useAppTheme();
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: Palette.background },
-        headerTintColor: Palette.primary,
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.primary,
         headerShadowVisible: false,
-        contentStyle: { backgroundColor: Palette.background },
+        contentStyle: { backgroundColor: colors.background },
       }}
     >
       <Stack.Screen name="login" options={{ headerShown: false }} />

@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, Button, Chip, TextInput } from 'react-native-paper';
 import { AppCard, ErrorBanner, FormContainer } from '../../components/ui/Common';
 import { DatePickerField } from '../../components/ui/DatePickerField';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
 import {
   FileUploadAsset,
   documentsApi,
@@ -12,12 +13,14 @@ import {
   productsApi,
   repairsApi,
 } from '../../services/api';
-import { Palette, Radii, Spacing } from '../../theme/tokens';
+import { Radii, Spacing, ThemePalette } from '../../theme/tokens';
 import { Product, REPAIR_STATUSES, RepairStatus } from '../../types';
 import { toIsoDateOnly } from '../../utils/dateUtils';
 
 export default function RepairFormScreen() {
   const router = useRouter();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const { productId: paramProductId, repairId } = useLocalSearchParams<{
     productId?: string;
     repairId?: string;
@@ -154,7 +157,7 @@ export default function RepairFormScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={Palette.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -173,7 +176,7 @@ export default function RepairFormScreen() {
               </Text>
               <Button
                 mode="contained"
-                buttonColor={Palette.primary}
+                buttonColor={colors.buttonBg}
                 onPress={() => router.replace('/products/form')}
               >
                 Add a Product First
@@ -274,7 +277,7 @@ export default function RepairFormScreen() {
                 onPress={handleSave}
                 loading={saving}
                 disabled={saving}
-                buttonColor={Palette.primary}
+                buttonColor={colors.buttonBg}
                 style={styles.saveBtn}
                 contentStyle={styles.saveContent}
               >
@@ -288,7 +291,7 @@ export default function RepairFormScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   container: { flex: 1, backgroundColor: Palette.background },
   content: { padding: Spacing.lg, paddingBottom: Spacing.xxxl },

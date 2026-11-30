@@ -6,7 +6,8 @@ import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandLogo } from '../components/ui/Common';
 import { useAuth } from '../context/AuthContext';
-import { CardShadow, Palette, Radii, Spacing } from '../theme/tokens';
+import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
+import { CardShadow, Radii, Spacing, ThemePalette } from '../theme/tokens';
 
 const { width } = Dimensions.get('window');
 
@@ -15,7 +16,7 @@ interface Slide {
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
   title: string;
   description: string;
-  accent: string;
+  accentKey: 'primary' | 'primaryAccent' | 'success';
 }
 
 const SLIDES: Slide[] = [
@@ -25,7 +26,7 @@ const SLIDES: Slide[] = [
     title: 'Never Lose an Invoice Again',
     description:
       'Snap or upload purchase invoices and warranty certificates into your encrypted Document Vault, organized by product.',
-    accent: Palette.primary,
+    accentKey: 'primary',
   },
   {
     id: '2',
@@ -33,7 +34,7 @@ const SLIDES: Slide[] = [
     title: 'Smart Expiry Reminders',
     description:
       'Automatically track warranty start dates, leap-year expiry dates, and receive timely alerts 30, 7, and 1 day before coverage ends.',
-    accent: Palette.primaryAccent,
+    accentKey: 'primaryAccent',
   },
   {
     id: '3',
@@ -41,13 +42,15 @@ const SLIDES: Slide[] = [
     title: 'Repairs & Claim Readiness',
     description:
       'Maintain full service timelines, verify warranty claim readiness scores, and export professional PDF reports in one tap.',
-    accent: Palette.success,
+    accentKey: 'success',
   },
 ];
 
 export default function OnboardingScreen() {
   const router = useRouter();
   const { completeOnboarding } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const listRef = useRef<FlatList<Slide>>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -80,7 +83,7 @@ export default function OnboardingScreen() {
           <BrandLogo size={32} framed />
           <Text style={styles.brand}>WarrantyWise</Text>
         </View>
-        <Button mode="text" compact textColor={Palette.textSecondary} onPress={handleFinish}>
+        <Button mode="text" compact textColor={colors.textSecondary} onPress={handleFinish}>
           Skip
         </Button>
       </View>
@@ -94,22 +97,25 @@ export default function OnboardingScreen() {
         keyExtractor={(item) => item.id}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={{ viewAreaCoveragePercentThreshold: 50 }}
-        renderItem={({ item, index }) => (
-          <View style={styles.slide}>
-            <View style={styles.card}>
-              <Text style={styles.stepPill}>
-                FEATURE 0{index + 1} / 0{SLIDES.length}
-              </Text>
-              <View style={[styles.iconHalo, { backgroundColor: `${item.accent}14` }]}>
-                <View style={[styles.iconBox, { backgroundColor: `${item.accent}20` }]}>
-                  <MaterialCommunityIcons name={item.icon} size={50} color={item.accent} />
+        renderItem={({ item, index }) => {
+          const accent = colors[item.accentKey];
+          return (
+            <View style={styles.slide}>
+              <View style={styles.card}>
+                <Text style={styles.stepPill}>
+                  FEATURE 0{index + 1} / 0{SLIDES.length}
+                </Text>
+                <View style={[styles.iconHalo, { backgroundColor: `${accent}18` }]}>
+                  <View style={[styles.iconBox, { backgroundColor: `${accent}24` }]}>
+                    <MaterialCommunityIcons name={item.icon} size={50} color={accent} />
+                  </View>
                 </View>
+                <Text style={styles.title}>{item.title}</Text>
+                <Text style={styles.description}>{item.description}</Text>
               </View>
-              <Text style={styles.title}>{item.title}</Text>
-              <Text style={styles.description}>{item.description}</Text>
             </View>
-          </View>
-        )}
+          );
+        }}
       />
 
       <View style={styles.footer}>
@@ -125,7 +131,7 @@ export default function OnboardingScreen() {
         <Button
           mode="contained"
           onPress={handleNext}
-          buttonColor={Palette.primary}
+          buttonColor={colors.buttonBg}
           style={styles.cta}
           contentStyle={styles.ctaContent}
         >
@@ -136,7 +142,7 @@ export default function OnboardingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Palette.background,

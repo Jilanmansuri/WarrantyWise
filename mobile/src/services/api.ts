@@ -295,7 +295,7 @@ export function extractErrorMessage(err: unknown): string {
     const msg = (err.response?.data as { error?: { message?: string } } | undefined)?.error?.message;
     if (msg) return msg;
     if (err.code === 'ECONNABORTED') return 'Request timed out. Check your server connection.';
-    if (!err.response) return 'Unable to reach WarrantyWise server. Check network or API URL in Profile.';
+    if (!err.response) return 'Unable to reach WarrantyWise server. Please check your internet connection and try again.';
     return `Request failed (${err.response.status}).`;
   }
   return err instanceof Error ? err.message : 'An unexpected error occurred.';

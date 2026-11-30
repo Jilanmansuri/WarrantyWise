@@ -10,6 +10,7 @@ import {
 import { ActivityIndicator, Switch } from 'react-native-paper';
 import { AppCard, EmptyState, ErrorBanner, StatusBadge } from '../components/ui/Common';
 import { useAuth } from '../context/AuthContext';
+import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
 import {
   amcApi,
   authApi,
@@ -22,13 +23,15 @@ import {
   getScheduledNotificationCount,
   syncWarrantyNotifications,
 } from '../services/notifications';
-import { Palette, Spacing } from '../theme/tokens';
+import { Spacing, ThemePalette } from '../theme/tokens';
 import { NotificationPreference, Product } from '../types';
 import { formatReadableDate } from '../utils/dateUtils';
 
 export default function NotificationsScreen() {
   const router = useRouter();
   const { notificationPreferences, updateNotificationPrefsLocal } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
 
   const [prefs, setPrefs] = useState<NotificationPreference>(
     notificationPreferences || {
@@ -107,7 +110,7 @@ export default function NotificationsScreen() {
       <AppCard>
         <View style={styles.headerRow}>
           <Text style={styles.cardTitle}>Reminder Settings</Text>
-          {savingPref ? <ActivityIndicator size="small" color={Palette.primary} /> : null}
+          {savingPref ? <ActivityIndicator size="small" color={colors.primary} /> : null}
         </View>
         <Text style={styles.subText}>
           {scheduledCount} local reminder(s) currently scheduled on this device based on actual
@@ -173,7 +176,7 @@ export default function NotificationsScreen() {
 
       <Text style={styles.sectionTitle}>Expiring Within 45 Days</Text>
       {loading && upcoming.length === 0 ? (
-        <ActivityIndicator color={Palette.primary} style={{ marginTop: 24 }} />
+        <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
       ) : upcoming.length === 0 ? (
         <EmptyState
           icon="bell-check-outline"
@@ -222,6 +225,8 @@ function SettingRow({
   disabled?: boolean;
   onChange: (val: boolean) => void;
 }) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.settingRow}>
       <View style={styles.settingText}>
@@ -232,13 +237,13 @@ function SettingRow({
         value={value}
         disabled={disabled}
         onValueChange={onChange}
-        color={Palette.primary}
+        color={colors.primary}
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Palette.background },
   content: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: Spacing.xxxl },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

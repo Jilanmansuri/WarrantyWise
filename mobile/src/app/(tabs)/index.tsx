@@ -14,6 +14,7 @@ import {
 } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
 import {
   amcApi,
   dashboardApi,
@@ -28,30 +29,15 @@ import {
   saveCachedSlice,
   setLastSyncedTimestamp,
 } from '../../services/storage';
-import { CardShadow, HeroShadow, Palette, Radii, Spacing } from '../../theme/tokens';
+import { CardShadow, HeroShadow, Radii, Spacing, ThemePalette } from '../../theme/tokens';
 import { DashboardData } from '../../types';
 import { formatCurrency, formatReadableDate } from '../../utils/dateUtils';
-
-const QUICK_ACTIONS: readonly {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  label: string;
-  route: string;
-  color: string;
-  bg: string;
-}[] = [
-  { icon: 'plus-circle-outline', label: 'Add Asset', route: '/products/form', color: Palette.primary, bg: Palette.primaryLight },
-  { icon: 'line-scan', label: 'Scan / QR', route: '/(tabs)/scan', color: '#1D4ED8', bg: '#DBEAFE' },
-  { icon: 'calendar-month-outline', label: 'Calendar', route: '/calendar', color: '#0F766E', bg: '#CCFBF1' },
-  { icon: 'file-certificate-outline', label: 'AMC Plans', route: '/amc', color: '#047857', bg: '#D1FAE5' },
-  { icon: 'tools', label: 'Service', route: '/maintenance', color: '#B45309', bg: '#FEF3C7' },
-  { icon: 'clipboard-check-outline', label: 'Claims', route: '/claims', color: '#6D28D9', bg: '#EDE9FE' },
-  { icon: 'account-group-outline', label: 'Family', route: '/family', color: '#BE185D', bg: '#FCE7F3' },
-  { icon: 'wrench-outline', label: 'Log Repair', route: '/repairs/form', color: '#B91C1C', bg: '#FEE2E2' },
-];
 
 export default function DashboardScreen() {
   const router = useRouter();
   const { user, notificationPreferences } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const userId = user?.id;
   const { isOnline } = useOffline();
   const [data, setData] = useState<DashboardData | null>(null);
@@ -157,6 +143,17 @@ export default function DashboardScreen() {
     ...(data?.categoryDistribution || []).map((c) => c.totalValue || c.count || 0)
   );
 
+  const quickActions = [
+    { icon: 'plus-circle-outline' as const, label: 'Add Asset', route: '/products/form', color: colors.primary, bg: colors.primaryLight },
+    { icon: 'line-scan' as const, label: 'Scan / QR', route: '/(tabs)/scan', color: colors.info, bg: colors.infoBg },
+    { icon: 'calendar-month-outline' as const, label: 'Calendar', route: '/calendar', color: colors.emerald, bg: colors.emeraldBg },
+    { icon: 'file-certificate-outline' as const, label: 'AMC Plans', route: '/amc', color: colors.success, bg: colors.successBg },
+    { icon: 'tools' as const, label: 'Service', route: '/maintenance', color: colors.warning, bg: colors.warningBg },
+    { icon: 'clipboard-check-outline' as const, label: 'Claims', route: '/claims', color: '#8B5CF6', bg: colors.infoBg },
+    { icon: 'account-group-outline' as const, label: 'Family', route: '/family', color: '#EC4899', bg: colors.dangerBg },
+    { icon: 'wrench-outline' as const, label: 'Log Repair', route: '/repairs/form', color: colors.danger, bg: colors.dangerBg },
+  ];
+
   return (
     <ScrollView
       style={styles.container}
@@ -166,7 +163,7 @@ export default function DashboardScreen() {
         <RefreshControl
           refreshing={refreshing}
           onRefresh={() => void loadDashboard(true)}
-          tintColor={Palette.primary}
+          tintColor={colors.primary}
         />
       }
     >
@@ -183,14 +180,14 @@ export default function DashboardScreen() {
             style={({ pressed }) => [styles.iconActionBtn, pressed && styles.pressed]}
             accessibilityLabel="Warranty and Service Calendar"
           >
-            <MaterialCommunityIcons name="calendar-month-outline" size={21} color={Palette.primary} />
+            <MaterialCommunityIcons name="calendar-month-outline" size={21} color={colors.primary} />
           </Pressable>
           <Pressable
             onPress={() => router.push('/notifications')}
             style={({ pressed }) => [styles.iconActionBtn, pressed && styles.pressed]}
             accessibilityLabel="Notifications and reminder settings"
           >
-            <MaterialCommunityIcons name="bell-outline" size={21} color={Palette.primary} />
+            <MaterialCommunityIcons name="bell-outline" size={21} color={colors.primary} />
             {stats.expiringSoon + maintenanceAlerts.length > 0 ? (
               <View style={styles.bellDot} />
             ) : null}
@@ -269,7 +266,7 @@ export default function DashboardScreen() {
                 onPress={() => router.push('/products/form')}
                 style={({ pressed }) => [styles.heroPrimaryBtn, pressed && styles.pressed]}
               >
-                <MaterialCommunityIcons name="plus" size={18} color={Palette.primary} />
+                <MaterialCommunityIcons name="plus" size={18} color="#0F295C" />
                 <Text style={styles.heroPrimaryBtnText}>Add Product</Text>
               </Pressable>
               <Pressable
@@ -288,32 +285,32 @@ export default function DashboardScreen() {
               label="Active AMC"
               value={stats.activeAmcContracts}
               icon="file-certificate-outline"
-              accentColor="#0F766E"
-              accentBg="#CCFBF1"
+              accentColor={colors.emerald}
+              accentBg={colors.emeraldBg}
               onPress={() => router.push('/amc')}
             />
             <StatCard
               label="Pending Claims"
               value={stats.pendingClaims}
               icon="clipboard-check-outline"
-              accentColor={Palette.primaryAccent}
-              accentBg={Palette.infoBg}
+              accentColor={colors.info}
+              accentBg={colors.infoBg}
               onPress={() => router.push('/claims')}
             />
             <StatCard
               label="Upcoming Service"
               value={stats.upcomingMaintenance}
               icon="calendar-clock"
-              accentColor={Palette.warning}
-              accentBg={Palette.warningBg}
+              accentColor={colors.warning}
+              accentBg={colors.warningBg}
               onPress={() => router.push('/maintenance')}
             />
             <StatCard
               label="Vault Documents"
               value={stats.totalDocuments}
               icon="folder-lock-outline"
-              accentColor={Palette.primary}
-              accentBg={Palette.primaryLight}
+              accentColor={colors.primary}
+              accentBg={colors.primaryLight}
               onPress={() => router.push('/(tabs)/vault')}
             />
           </View>
@@ -322,7 +319,7 @@ export default function DashboardScreen() {
           <SectionHeader title="Quick Workspace" />
           <AppCard style={styles.dockCard}>
             <View style={styles.dockGrid}>
-              {QUICK_ACTIONS.map((item) => (
+              {quickActions.map((item) => (
                 <Pressable
                   key={item.label}
                   onPress={() => router.push(item.route as never)}
@@ -350,7 +347,7 @@ export default function DashboardScreen() {
                 </Text>
               </View>
               <View style={styles.spendCountPill}>
-                <MaterialCommunityIcons name="wrench-outline" size={14} color={Palette.primary} />
+                <MaterialCommunityIcons name="wrench-outline" size={14} color={colors.primary} />
                 <Text style={styles.spendCountText}>{stats.totalRepairs} repairs</Text>
               </View>
             </View>
@@ -429,20 +426,20 @@ export default function DashboardScreen() {
                       <View
                         style={[
                           styles.rowIconBadge,
-                          { backgroundColor: high ? Palette.dangerBg : Palette.warningBg },
+                          { backgroundColor: high ? colors.dangerBg : colors.warningBg },
                         ]}
                       >
                         <MaterialCommunityIcons
                           name={alert.id.startsWith('wa-') ? 'shield-alert-outline' : 'wrench-clock'}
                           size={20}
-                          color={high ? Palette.danger : Palette.warning}
+                          color={high ? colors.danger : colors.warning}
                         />
                       </View>
                       <View style={styles.listInfo}>
                         <Text style={styles.listTitle}>{alert.title}</Text>
                         <Text style={styles.listMeta}>{alert.message}</Text>
                       </View>
-                      <MaterialCommunityIcons name="chevron-right" size={18} color={Palette.textMuted} />
+                      <MaterialCommunityIcons name="chevron-right" size={18} color={colors.textMuted} />
                     </Pressable>
                   );
                 })}
@@ -468,7 +465,7 @@ export default function DashboardScreen() {
                     pressed && styles.rowPressed,
                   ]}
                 >
-                  <View style={[styles.rowIconBadge, { backgroundColor: Palette.primaryLight }]}>
+                  <View style={[styles.rowIconBadge, { backgroundColor: colors.primaryLight }]}>
                     <MaterialCommunityIcons
                       name={
                         ev.type === 'maintenance'
@@ -478,7 +475,7 @@ export default function DashboardScreen() {
                             : 'shield-check-outline'
                       }
                       size={19}
-                      color={Palette.primary}
+                      color={colors.primary}
                     />
                   </View>
                   <View style={styles.listInfo}>
@@ -522,8 +519,8 @@ export default function DashboardScreen() {
                       pressed && styles.rowPressed,
                     ]}
                   >
-                    <View style={[styles.rowIconBadge, { backgroundColor: Palette.surfaceMuted }]}>
-                      <MaterialCommunityIcons name="history" size={19} color={Palette.primaryAccent} />
+                    <View style={[styles.rowIconBadge, { backgroundColor: colors.surfaceMuted }]}>
+                      <MaterialCommunityIcons name="history" size={19} color={colors.primaryAccent} />
                     </View>
                     <View style={styles.listInfo}>
                       <Text style={styles.listTitle}>{ev.title}</Text>
@@ -532,7 +529,7 @@ export default function DashboardScreen() {
                         {formatReadableDate(ev.eventDate)}
                       </Text>
                     </View>
-                    <MaterialCommunityIcons name="chevron-right" size={18} color={Palette.textMuted} />
+                    <MaterialCommunityIcons name="chevron-right" size={18} color={colors.textMuted} />
                   </Pressable>
                 ))}
               </AppCard>
@@ -565,8 +562,8 @@ export default function DashboardScreen() {
                       pressed && styles.rowPressed,
                     ]}
                   >
-                    <View style={[styles.rowIconBadge, { backgroundColor: Palette.infoBg }]}>
-                      <MaterialCommunityIcons name="wrench-outline" size={19} color={Palette.info} />
+                    <View style={[styles.rowIconBadge, { backgroundColor: colors.infoBg }]}>
+                      <MaterialCommunityIcons name="wrench-outline" size={19} color={colors.info} />
                     </View>
                     <View style={styles.listInfo}>
                       <Text style={styles.listTitle}>
@@ -598,7 +595,7 @@ export default function DashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Palette.background },
   content: { padding: Spacing.lg, paddingBottom: Spacing.xxxl },
   greetingRow: {
@@ -642,8 +639,10 @@ const styles = StyleSheet.create({
 
   /* Hero Card */
   heroCard: {
-    backgroundColor: Palette.primary,
+    backgroundColor: Palette.heroBg,
     borderRadius: Radii.xl,
+    borderWidth: 1,
+    borderColor: Palette.heroBorder,
     padding: Spacing.xl,
     marginBottom: Spacing.lg,
     overflow: 'hidden',
@@ -752,7 +751,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  heroPrimaryBtnText: { fontSize: 14, fontWeight: '800', color: Palette.primary },
+  heroPrimaryBtnText: { fontSize: 14, fontWeight: '800', color: '#0F295C' },
   heroGhostBtn: {
     flex: 1,
     height: 44,

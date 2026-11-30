@@ -18,9 +18,10 @@ import { Button, TextInput, TextInputProps } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { ClipPath, Defs, LinearGradient, Path, Polyline, Rect, Stop } from 'react-native-svg';
 import { useOffline } from '../../context/OfflineContext';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
 import { resolveApiBaseUrl } from '../../services/api';
 import { getAuthToken } from '../../services/storage';
-import { CardShadow, Palette, Radii, Spacing } from '../../theme/tokens';
+import { CardShadow, Radii, Spacing, ThemePalette } from '../../theme/tokens';
 import { CostAnalysisResult, RepairStatus, WarrantyStatus } from '../../types';
 import { formatCurrency } from '../../utils/dateUtils';
 
@@ -33,39 +34,42 @@ export function AppCard({
   style?: StyleProp<ViewStyle>;
   noPadding?: boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
   return <View style={[styles.card, !noPadding && styles.padded, style]}>{children}</View>;
 }
 
-function getStatusColors(status: string): { bg: string; text: string } {
+function getStatusColors(status: string, colors: ThemePalette): { bg: string; text: string } {
   switch (status) {
     case 'Active':
     case 'Completed':
     case 'Approved':
     case 'Resolved':
-      return { bg: Palette.successBg, text: Palette.success };
+      return { bg: colors.successBg, text: colors.success };
     case 'Expiring Soon':
     case 'In Progress':
     case 'Pending':
     case 'Submitted':
     case 'Under Review':
     case 'Documents Pending':
-      return { bg: Palette.warningBg, text: Palette.warning };
+      return { bg: colors.warningBg, text: colors.warning };
     case 'Expired':
     case 'Cancelled':
     case 'Rejected':
     case 'Overdue':
-      return { bg: Palette.dangerBg, text: Palette.danger };
+      return { bg: colors.dangerBg, text: colors.danger };
     default:
-      return { bg: Palette.infoBg, text: Palette.info };
+      return { bg: colors.infoBg, text: colors.info };
   }
 }
 
 export function StatusBadge({ status }: { status: WarrantyStatus | RepairStatus | string }) {
-  const colors = getStatusColors(status);
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
+  const badgeColors = getStatusColors(status, colors);
   return (
-    <View style={[styles.badge, { backgroundColor: colors.bg, borderColor: `${colors.text}22` }]}>
-      <View style={[styles.dot, { backgroundColor: colors.text }]} />
-      <Text style={[styles.badgeLabel, { color: colors.text }]}>{status}</Text>
+    <View style={[styles.badge, { backgroundColor: badgeColors.bg, borderColor: `${badgeColors.text}28` }]}>
+      <View style={[styles.dot, { backgroundColor: badgeColors.text }]} />
+      <Text style={[styles.badgeLabel, { color: badgeColors.text }]}>{status}</Text>
     </View>
   );
 }
@@ -97,6 +101,7 @@ export function SectionHeader({
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionHeaderTitle}>{title}</Text>
@@ -113,8 +118,8 @@ export function StatCard({
   label,
   value,
   icon,
-  accentColor = Palette.primary,
-  accentBg = Palette.primaryLight,
+  accentColor,
+  accentBg,
   onPress,
 }: {
   label: string;
@@ -124,6 +129,10 @@ export function StatCard({
   accentBg?: string;
   onPress?: () => void;
 }) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
+  const resolvedColor = accentColor ?? colors.primary;
+  const resolvedBg = accentBg ?? colors.primaryLight;
   return (
     <Pressable
       onPress={onPress}
@@ -131,10 +140,10 @@ export function StatCard({
       style={({ pressed }) => [styles.statCard, pressed && onPress && styles.pressed]}
     >
       <View style={styles.statTopRow}>
-        <View style={[styles.statIconWrap, { backgroundColor: accentBg }]}>
-          <MaterialCommunityIcons name={icon} size={20} color={accentColor} />
+        <View style={[styles.statIconWrap, { backgroundColor: resolvedBg }]}>
+          <MaterialCommunityIcons name={icon} size={20} color={resolvedColor} />
         </View>
-        {onPress ? <MaterialCommunityIcons name="chevron-right" size={16} color={Palette.textMuted} /> : null}
+        {onPress ? <MaterialCommunityIcons name="chevron-right" size={16} color={colors.textMuted} /> : null}
       </View>
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel} numberOfLines={1}>
@@ -157,11 +166,13 @@ export function EmptyState({
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.emptyContainer}>
       <View style={styles.emptyHalo}>
         <View style={styles.emptyIconCircle}>
-          <MaterialCommunityIcons name={icon} size={32} color={Palette.primary} />
+          <MaterialCommunityIcons name={icon} size={32} color={colors.primary} />
         </View>
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
@@ -171,7 +182,7 @@ export function EmptyState({
           mode="contained"
           onPress={onAction}
           style={styles.emptyBtn}
-          buttonColor={Palette.primary}
+          buttonColor={colors.buttonBg}
           contentStyle={{ paddingHorizontal: Spacing.md }}
         >
           {actionLabel}
@@ -182,14 +193,16 @@ export function EmptyState({
 }
 
 export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.errorContainer}>
       <View style={styles.errorRow}>
-        <MaterialCommunityIcons name="alert-circle-outline" size={20} color={Palette.danger} />
+        <MaterialCommunityIcons name="alert-circle-outline" size={20} color={colors.danger} />
         <Text style={styles.errorText}>{message}</Text>
       </View>
       {onRetry ? (
-        <Button mode="text" compact textColor={Palette.danger} onPress={onRetry}>
+        <Button mode="text" compact textColor={colors.danger} onPress={onRetry}>
           Retry
         </Button>
       ) : null}
@@ -199,14 +212,16 @@ export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: (
 
 export function OfflineBanner() {
   const router = useRouter();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const { isOnline, isSyncing, pendingCount, conflictCount } = useOffline();
 
   if (isOnline && !isSyncing && pendingCount === 0 && conflictCount === 0) {
     return null;
   }
 
-  const bg = conflictCount > 0 ? Palette.dangerBg : !isOnline ? Palette.warningBg : Palette.infoBg;
-  const fg = conflictCount > 0 ? Palette.danger : !isOnline ? Palette.warning : Palette.info;
+  const bg = conflictCount > 0 ? colors.dangerBg : !isOnline ? colors.warningBg : colors.infoBg;
+  const fg = conflictCount > 0 ? colors.danger : !isOnline ? colors.warning : colors.info;
   const icon =
     conflictCount > 0
       ? 'alert-outline'
@@ -243,6 +258,7 @@ export function AuthImage({
   uri: string;
   style: StyleProp<ImageStyle>;
 }) {
+  const { colors } = useAppTheme();
   const [resolved, setResolved] = useState<{ uri: string; headers?: Record<string, string> } | null>(
     null
   );
@@ -273,11 +289,12 @@ export function AuthImage({
     };
   }, [uri]);
 
-  if (!resolved) return <View style={[style, { backgroundColor: Palette.surfaceMuted }]} />;
+  if (!resolved) return <View style={[style, { backgroundColor: colors.surfaceMuted }]} />;
   return <Image source={resolved} style={style} />;
 }
 
 export function LoadingSkeleton({ cards = 3 }: { cards?: number }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={{ gap: Spacing.md }}>
       {Array.from({ length: cards }).map((_, idx) => (
@@ -296,6 +313,7 @@ export function FormInput({
   style,
   ...props
 }: TextInputProps & { half?: boolean }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <TextInput
       mode="outlined"
@@ -314,6 +332,7 @@ export function FormContainer({
   contentContainerStyle?: StyleProp<ViewStyle>;
 }) {
   const insets = useSafeAreaInsets();
+  const styles = useThemedStyles(createStyles);
   return (
     <KeyboardAvoidingView
       style={styles.formFlex}
@@ -342,6 +361,7 @@ export function CostBreakdownChart({
   analysis: CostAnalysisResult;
   hideAmounts?: boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
   const total = analysis.totalOwnershipCost || 1;
   const barWidth = 300;
   const segments = analysis.breakdown
@@ -456,7 +476,7 @@ export function BrandLogo({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   card: {
     backgroundColor: Palette.surface,
     borderRadius: Radii.lg,

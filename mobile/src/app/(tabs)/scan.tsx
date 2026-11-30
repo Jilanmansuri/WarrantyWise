@@ -25,6 +25,7 @@ import {
 import { AppCard, ErrorBanner, FormContainer, FormInput } from '../../components/ui/Common';
 import { DatePickerField } from '../../components/ui/DatePickerField';
 import { useAuth } from '../../context/AuthContext';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
 import {
   documentsApi,
   extractErrorMessage,
@@ -32,13 +33,15 @@ import {
   productsApi,
 } from '../../services/api';
 import { sendProductAddedNotification } from '../../services/notifications';
-import { Palette, Radii, Spacing } from '../../theme/tokens';
+import { Radii, Spacing, ThemePalette } from '../../theme/tokens';
 import { OcrParseResult, PRODUCT_CATEGORIES, ProductCategory } from '../../types';
 import { addMonthsIso, toIsoDateOnly } from '../../utils/dateUtils';
 
 export default function InvoiceAndQrScannerScreen() {
   const router = useRouter();
   const { notificationPreferences } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
 
@@ -317,7 +320,7 @@ export default function InvoiceAndQrScannerScreen() {
       {scanMode === 'qr' ? (
         <AppCard style={styles.qrHeroCard}>
           <View style={styles.qrIconCircle}>
-            <MaterialCommunityIcons name="qrcode-scan" size={34} color={Palette.primary} />
+            <MaterialCommunityIcons name="qrcode-scan" size={34} color={colors.primary} />
           </View>
           <Text style={styles.heading}>Scan QR Product Identity</Text>
           <Text style={[styles.sub, { textAlign: 'center' }]}>
@@ -327,7 +330,7 @@ export default function InvoiceAndQrScannerScreen() {
           <Button
             mode="contained"
             icon="qrcode-scan"
-            buttonColor={Palette.primary}
+            buttonColor={colors.buttonBg}
             onPress={handleOpenQrScanner}
             style={{ marginTop: Spacing.lg, borderRadius: Radii.md, width: '100%' }}
             contentStyle={{ height: 48 }}
@@ -364,7 +367,7 @@ export default function InvoiceAndQrScannerScreen() {
                 </Text>
               </View>
               <View style={styles.ocrPillBadge}>
-                <MaterialCommunityIcons name="text-recognition" size={14} color={Palette.primary} />
+                <MaterialCommunityIcons name="text-recognition" size={14} color={colors.primary} />
                 <Text style={styles.ocrPillText}>OCR</Text>
               </View>
             </View>
@@ -375,7 +378,7 @@ export default function InvoiceAndQrScannerScreen() {
                 style={({ pressed }) => [styles.captureTile, styles.captureTilePrimary, pressed && styles.tilePressed]}
               >
                 <View style={[styles.captureIconCircle, { backgroundColor: '#FFFFFF' }]}>
-                  <MaterialCommunityIcons name="camera" size={22} color={Palette.primary} />
+                  <MaterialCommunityIcons name="camera" size={22} color="#0F295C" />
                 </View>
                 <Text style={styles.captureTileTitlePrimary}>Camera</Text>
                 <Text style={styles.captureTileSubPrimary}>Snap receipt</Text>
@@ -385,8 +388,8 @@ export default function InvoiceAndQrScannerScreen() {
                 onPress={handlePickImage}
                 style={({ pressed }) => [styles.captureTile, pressed && styles.tilePressed]}
               >
-                <View style={[styles.captureIconCircle, { backgroundColor: Palette.infoBg }]}>
-                  <MaterialCommunityIcons name="image-outline" size={22} color={Palette.info} />
+                <View style={[styles.captureIconCircle, { backgroundColor: colors.infoBg }]}>
+                  <MaterialCommunityIcons name="image-outline" size={22} color={colors.info} />
                 </View>
                 <Text style={styles.captureTileTitle}>Gallery</Text>
                 <Text style={styles.captureTileSub}>Choose photo</Text>
@@ -396,8 +399,8 @@ export default function InvoiceAndQrScannerScreen() {
                 onPress={handlePickPdf}
                 style={({ pressed }) => [styles.captureTile, pressed && styles.tilePressed]}
               >
-                <View style={[styles.captureIconCircle, { backgroundColor: Palette.dangerBg }]}>
-                  <MaterialCommunityIcons name="file-pdf-box" size={22} color={Palette.danger} />
+                <View style={[styles.captureIconCircle, { backgroundColor: colors.dangerBg }]}>
+                  <MaterialCommunityIcons name="file-pdf-box" size={22} color={colors.danger} />
                 </View>
                 <Text style={styles.captureTileTitle}>PDF</Text>
                 <Text style={styles.captureTileSub}>Import file</Text>
@@ -407,7 +410,7 @@ export default function InvoiceAndQrScannerScreen() {
             {imageUri ? (
               imageMime === 'application/pdf' ? (
                 <View style={styles.ocrLoading}>
-                  <MaterialCommunityIcons name="file-pdf-box" size={24} color={Palette.primary} />
+                  <MaterialCommunityIcons name="file-pdf-box" size={24} color={colors.primary} />
                   <Text style={styles.ocrLoadingText} numberOfLines={1}>
                     PDF Selected: {imageName}
                   </Text>
@@ -421,7 +424,7 @@ export default function InvoiceAndQrScannerScreen() {
 
             {scanningOcr ? (
               <View style={styles.ocrLoading}>
-                <ActivityIndicator color={Palette.primary} />
+                <ActivityIndicator color={colors.primary} />
                 <Text style={styles.ocrLoadingText}>Extracting invoice &amp; warranty info...</Text>
               </View>
             ) : null}
@@ -429,7 +432,7 @@ export default function InvoiceAndQrScannerScreen() {
 
           {ocrResult ? (
             <View style={styles.noticeBox}>
-              <MaterialCommunityIcons name="alert-circle-outline" size={20} color={Palette.warning} />
+              <MaterialCommunityIcons name="alert-circle-outline" size={20} color={colors.warning} />
               <View style={styles.noticeBody}>
                 <Text style={styles.noticeTitle}>Verify Extracted Details</Text>
                 <Text style={styles.noticeText}>{ocrResult.verificationNotice}</Text>
@@ -498,7 +501,7 @@ export default function InvoiceAndQrScannerScreen() {
                 <Checkbox
                   status={dateVerified ? 'checked' : 'unchecked'}
                   onPress={() => setDateVerified((prev) => !prev)}
-                  color={Palette.primary}
+                  color={colors.primary}
                 />
                 <Text style={styles.verifyLabel}>
                   I verified that {purchaseDate} is the actual Purchase Date on the invoice
@@ -573,7 +576,7 @@ export default function InvoiceAndQrScannerScreen() {
               onPress={handleConfirmAndSave}
               loading={saving}
               disabled={saving || scanningOcr}
-              buttonColor={Palette.primary}
+              buttonColor={colors.buttonBg}
               style={styles.saveBtn}
               contentStyle={styles.saveContent}
             >
@@ -634,7 +637,7 @@ export default function InvoiceAndQrScannerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   heading: { fontSize: 19, fontWeight: '800', color: Palette.textPrimary, letterSpacing: -0.2 },
   sub: { fontSize: 13, color: Palette.textSecondary, marginTop: 4, lineHeight: 19 },
   scanHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm },
@@ -656,7 +659,7 @@ const styles = StyleSheet.create({
     borderRadius: Radii.lg,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: '#CBD5E1',
+    borderColor: Palette.border,
     backgroundColor: Palette.surfaceMuted,
   },
   captureTile: {
@@ -670,8 +673,8 @@ const styles = StyleSheet.create({
     borderColor: Palette.border,
   },
   captureTilePrimary: {
-    backgroundColor: Palette.primary,
-    borderColor: Palette.primary,
+    backgroundColor: Palette.buttonBg,
+    borderColor: Palette.buttonBg,
   },
   tilePressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   captureIconCircle: {

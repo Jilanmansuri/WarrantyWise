@@ -7,6 +7,7 @@ const AUTH_SNAPSHOT_KEY = 'warrantywise_auth_snapshot';
 const ONBOARDING_KEY = 'warrantywise_onboarding_done';
 const CUSTOM_API_URL_KEY = 'warrantywise_custom_api_url';
 const DISCOVERED_API_URL_KEY = 'warrantywise_discovered_api_url';
+const THEME_PREF_KEY = 'warrantywise_theme_pref';
 
 // --- Secure Auth & Preferences ---
 
@@ -195,4 +196,14 @@ export async function setLastSyncedTimestamp(userId: string): Promise<string> {
 
 export async function getLastSyncedTimestamp(userId: string): Promise<string | null> {
   return AsyncStorage.getItem(cacheKey(userId, 'last_synced_at'));
+}
+
+export async function getStoredThemePreference(): Promise<'light' | 'dark' | 'system' | null> {
+  const val = await AsyncStorage.getItem(THEME_PREF_KEY);
+  if (val === 'light' || val === 'dark' || val === 'system') return val;
+  return null;
+}
+
+export async function saveStoredThemePreference(mode: 'light' | 'dark' | 'system'): Promise<void> {
+  await AsyncStorage.setItem(THEME_PREF_KEY, mode);
 }

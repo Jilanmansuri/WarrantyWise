@@ -8,16 +8,19 @@ import { AppCard, EmptyState, ErrorBanner, OfflineBanner, StatusBadge, } from '.
 import { DatePickerField } from '../components/ui/DatePickerField';
 import { useAuth } from '../context/AuthContext';
 import { useOffline } from '../context/OfflineContext';
+import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
 import { FileUploadAsset, amcApi, documentsApi, extractErrorMessage, productsApi, } from '../services/api';
 import { shareDocumentRecord } from '../services/pdfService';
 import { loadCachedSlice, saveCachedSlice } from '../services/storage';
-import { Palette, Radii, Spacing } from '../theme/tokens';
+import { Radii, Spacing, ThemePalette } from '../theme/tokens';
 import { AmcRecord, Product } from '../types';
 import { addMonthsIso, formatCurrency, formatReadableDate, toIsoDateOnly } from '../utils/dateUtils';
 
 export default function AmcScreen() {
   const { productId: paramProductId } = useLocalSearchParams<{ productId?: string }>();
   const { user } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const userId = user?.id;
   const { isOnline } = useOffline();
 
@@ -178,13 +181,13 @@ export default function AmcScreen() {
       {error ? <View style={styles.pad}><ErrorBanner message={error} onRetry={() => void loadAmcs(false)} /></View> : null}
 
       {loading && amcs.length === 0 ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={Palette.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : (
         <FlatList
           data={amcs}
           keyExtractor={(item) => item._id}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadAmcs(true)} tintColor={Palette.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadAmcs(true)} tintColor={colors.primary} />}
           ListEmptyComponent={
             <EmptyState
               icon="file-certificate-outline"
@@ -234,7 +237,7 @@ export default function AmcScreen() {
                   <Button
                     mode="text"
                     compact
-                    textColor={Palette.danger}
+                    textColor={colors.danger}
                     onPress={() =>
                       Alert.alert('Delete AMC', `Remove ${item.providerName}?`, [
                         { text: 'Cancel', style: 'cancel' },
@@ -283,7 +286,7 @@ export default function AmcScreen() {
               <TextInput mode="outlined" label="Notes" value={notes} onChangeText={setNotes} multiline numberOfLines={2} style={styles.input} />
               <View style={styles.modalBtns}>
                 <Button mode="text" onPress={() => setModalOpen(false)}>Cancel</Button>
-                <Button mode="contained" loading={saving} disabled={saving} buttonColor={Palette.primary} onPress={handleSave}>Save</Button>
+                <Button mode="contained" loading={saving} disabled={saving} buttonColor={colors.buttonBg} onPress={handleSave}>Save</Button>
               </View>
             </View>
           </ScrollView>
@@ -293,14 +296,14 @@ export default function AmcScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Palette.background },
   topBar: { backgroundColor: Palette.surface, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Palette.border },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   chips: { gap: 8, paddingVertical: 4 },
   chip: { backgroundColor: Palette.background },
   chipSel: { backgroundColor: Palette.primaryLight },
-  addBtn: { width: 42, height: 42, borderRadius: Radii.md, backgroundColor: Palette.primary, alignItems: 'center', justifyContent: 'center' },
+  addBtn: { width: 42, height: 42, borderRadius: Radii.md, backgroundColor: Palette.buttonBg, alignItems: 'center', justifyContent: 'center' },
   pad: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { padding: Spacing.lg, paddingBottom: Spacing.xxxl },

@@ -15,6 +15,7 @@ import { ActivityIndicator, Button, Chip, Switch } from 'react-native-paper';
 import { AppCard, AuthImage, ErrorBanner, FormContainer, FormInput } from '../../components/ui/Common';
 import { DatePickerField } from '../../components/ui/DatePickerField';
 import { useAuth } from '../../context/AuthContext';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
 import {
   FileUploadAsset,
   documentsApi,
@@ -23,7 +24,7 @@ import {
   productsApi,
 } from '../../services/api';
 import { sendProductAddedNotification } from '../../services/notifications';
-import { Palette, Radii, Spacing } from '../../theme/tokens';
+import { Radii, Spacing, ThemePalette } from '../../theme/tokens';
 import {
   FamilyMemberRecord,
   LIFECYCLE_STATUSES,
@@ -38,6 +39,8 @@ export default function ProductFormScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const isEditing = Boolean(id);
   const { notificationPreferences } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
 
   const [loadingInitial, setLoadingInitial] = useState(isEditing);
   const [saving, setSaving] = useState(false);
@@ -324,7 +327,7 @@ export default function ProductFormScreen() {
   if (loadingInitial) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={Palette.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -392,7 +395,7 @@ export default function ProductFormScreen() {
 
           <View style={styles.switchRow}>
             <Text style={styles.switchLabel}>Override Standard End Date Manually</Text>
-            <Switch value={customEndDateEnabled} onValueChange={setCustomEndDateEnabled} color={Palette.primary} />
+            <Switch value={customEndDateEnabled} onValueChange={setCustomEndDateEnabled} color={colors.primary} />
           </View>
 
           {customEndDateEnabled ? (
@@ -408,7 +411,7 @@ export default function ProductFormScreen() {
           {/* Extended Warranty */}
           <View style={styles.switchRow}>
             <Text style={styles.switchLabel}>Add Extended Warranty / Protection Plan</Text>
-            <Switch value={hasExtendedWarranty} onValueChange={setHasExtendedWarranty} color={Palette.primary} />
+            <Switch value={hasExtendedWarranty} onValueChange={setHasExtendedWarranty} color={colors.primary} />
           </View>
           {hasExtendedWarranty ? (
             <View style={styles.subBox}>
@@ -469,7 +472,7 @@ export default function ProductFormScreen() {
               {familyMemberId ? (
                 <View style={styles.switchRow}>
                   <Text style={styles.switchLabel}>Share with linked member account</Text>
-                  <Switch value={sharedWithFamily} onValueChange={setSharedWithFamily} color={Palette.primary} />
+                  <Switch value={sharedWithFamily} onValueChange={setSharedWithFamily} color={colors.primary} />
                 </View>
               ) : null}
             </>
@@ -479,7 +482,7 @@ export default function ProductFormScreen() {
           <Text style={styles.sectionHeading}>Lifecycle &amp; Warranty Transfer</Text>
           <View style={styles.switchRow}>
             <Text style={styles.switchLabel}>Warranty Transferable on Resale</Text>
-            <Switch value={warrantyTransferable} onValueChange={setWarrantyTransferable} color={Palette.primary} />
+            <Switch value={warrantyTransferable} onValueChange={setWarrantyTransferable} color={colors.primary} />
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
             {LIFECYCLE_STATUSES.map((st) => (
@@ -560,7 +563,7 @@ export default function ProductFormScreen() {
             onPress={handleSubmit}
             loading={saving}
             disabled={saving}
-            buttonColor={Palette.primary}
+            buttonColor={colors.buttonBg}
             style={styles.submitBtn}
             contentStyle={styles.submitContent}
           >
@@ -572,7 +575,7 @@ export default function ProductFormScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   sectionHeading: { fontSize: 15, fontWeight: '700', color: Palette.primary, marginTop: Spacing.md, marginBottom: Spacing.sm },
   helperText: { fontSize: 12, color: Palette.textMuted, marginBottom: Spacing.sm },

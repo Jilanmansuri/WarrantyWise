@@ -23,9 +23,10 @@ import {
 import { DatePickerField } from '../components/ui/DatePickerField';
 import { useAuth } from '../context/AuthContext';
 import { useOffline } from '../context/OfflineContext';
+import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
 import { extractErrorMessage, maintenanceApi, productsApi } from '../services/api';
 import { loadCachedSlice, saveCachedSlice } from '../services/storage';
-import { Palette, Radii, Spacing } from '../theme/tokens';
+import { Radii, Spacing, ThemePalette } from '../theme/tokens';
 import { MaintenanceRecord, Product } from '../types';
 import { addMonthsIso, formatCurrency, formatReadableDate, toIsoDateOnly } from '../utils/dateUtils';
 
@@ -40,6 +41,8 @@ const PRESETS = [
 export default function MaintenanceScreen() {
   const { productId: paramProductId } = useLocalSearchParams<{ productId?: string }>();
   const { user } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const userId = user?.id;
   const { isOnline, queueMutation } = useOffline();
 
@@ -226,13 +229,13 @@ export default function MaintenanceScreen() {
       {error ? <View style={styles.pad}><ErrorBanner message={error} onRetry={() => void loadList(false)} /></View> : null}
 
       {loading && items.length === 0 ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={Palette.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : (
         <FlatList
           data={items}
           keyExtractor={(item) => item._id}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadList(true)} tintColor={Palette.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadList(true)} tintColor={colors.primary} />}
           ListEmptyComponent={
             <EmptyState
               icon="tools"
@@ -278,7 +281,7 @@ export default function MaintenanceScreen() {
                   <Button
                     mode="text"
                     compact
-                    textColor={Palette.danger}
+                    textColor={colors.danger}
                     onPress={() =>
                       Alert.alert('Delete Schedule', `Remove "${item.title}"?`, [
                         { text: 'Cancel', style: 'cancel' },
@@ -339,7 +342,7 @@ export default function MaintenanceScreen() {
               <TextInput mode="outlined" label="Notes" value={notes} onChangeText={setNotes} multiline numberOfLines={2} style={styles.input} />
               <View style={styles.modalBtns}>
                 <Button mode="text" onPress={() => setFormOpen(false)}>Cancel</Button>
-                <Button mode="contained" loading={saving} disabled={saving} buttonColor={Palette.primary} onPress={handleSaveSchedule}>Save</Button>
+                <Button mode="contained" loading={saving} disabled={saving} buttonColor={colors.buttonBg} onPress={handleSaveSchedule}>Save</Button>
               </View>
             </View>
           </ScrollView>
@@ -357,7 +360,7 @@ export default function MaintenanceScreen() {
             <TextInput mode="outlined" label="Notes" value={serviceNotes} onChangeText={setServiceNotes} multiline numberOfLines={2} style={styles.input} />
             <View style={styles.modalBtns}>
               <Button mode="text" onPress={() => setCompleteTarget(null)}>Cancel</Button>
-              <Button mode="contained" loading={saving} disabled={saving} buttonColor={Palette.primary} onPress={handleCompleteSubmit}>Save</Button>
+              <Button mode="contained" loading={saving} disabled={saving} buttonColor={colors.buttonBg} onPress={handleCompleteSubmit}>Save</Button>
             </View>
           </View>
         </View>
@@ -366,14 +369,14 @@ export default function MaintenanceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Palette.background },
   topBar: { backgroundColor: Palette.surface, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Palette.border },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   chips: { flexDirection: 'row', gap: 8, paddingVertical: 4 },
   chip: { backgroundColor: Palette.background },
   chipSel: { backgroundColor: Palette.primaryLight },
-  addBtn: { width: 42, height: 42, borderRadius: Radii.md, backgroundColor: Palette.primary, alignItems: 'center', justifyContent: 'center' },
+  addBtn: { width: 42, height: 42, borderRadius: Radii.md, backgroundColor: Palette.buttonBg, alignItems: 'center', justifyContent: 'center' },
   pad: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { padding: Spacing.lg, paddingBottom: Spacing.xxxl },

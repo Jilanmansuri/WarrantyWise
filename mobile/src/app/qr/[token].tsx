@@ -4,14 +4,17 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
 import { AppCard, ErrorBanner, StatusBadge } from '../../components/ui/Common';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
 import { extractErrorMessage, productsApi } from '../../services/api';
-import { Palette, Radii, Spacing } from '../../theme/tokens';
+import { Radii, Spacing, ThemePalette } from '../../theme/tokens';
 import { QrProductIdentity } from '../../types';
 import { formatReadableDate } from '../../utils/dateUtils';
 
 export default function QrIdentityScreen() {
   const router = useRouter();
   const { token } = useLocalSearchParams<{ token: string }>();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const [identity, setIdentity] = useState<QrProductIdentity | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +40,7 @@ export default function QrIdentityScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={Palette.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -53,7 +56,7 @@ export default function QrIdentityScreen() {
             <AppCard>
               <View style={styles.topRow}>
                 <View style={styles.iconBox}>
-                  <MaterialCommunityIcons name="qrcode-scan" size={28} color={Palette.primary} />
+                  <MaterialCommunityIcons name="qrcode-scan" size={28} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.title}>{identity.productName}</Text>
@@ -75,7 +78,7 @@ export default function QrIdentityScreen() {
               </View>
 
               <View style={styles.secBox}>
-                <MaterialCommunityIcons name="shield-lock-outline" size={16} color={Palette.primary} />
+                <MaterialCommunityIcons name="shield-lock-outline" size={16} color={colors.primary} />
                 <Text style={styles.secText}>
                   Privacy Protected: Private purchase invoices, prices, and owner contact info are
                   never exposed via QR identity.
@@ -84,7 +87,7 @@ export default function QrIdentityScreen() {
 
               <Button
                 mode="contained"
-                buttonColor={Palette.primary}
+                buttonColor={colors.buttonBg}
                 onPress={() => router.push(`/products/${identity.id}`)}
                 style={{ marginTop: Spacing.md, borderRadius: Radii.md }}
               >
@@ -119,6 +122,7 @@ export default function QrIdentityScreen() {
 }
 
 function Kv({ label, value }: { label: string; value: string }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.kvItem}>
       <Text style={styles.kvLabel}>{label}</Text>
@@ -127,7 +131,7 @@ function Kv({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   container: { flex: 1, backgroundColor: Palette.background },
   content: { padding: Spacing.lg, gap: Spacing.md },

@@ -4,11 +4,14 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppCard, ErrorBanner } from '../../components/ui/Common';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
 import { authApi, extractErrorMessage } from '../../services/api';
-import { Palette, Radii, Spacing } from '../../theme/tokens';
+import { Radii, Spacing, ThemePalette } from '../../theme/tokens';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const [step, setStep] = useState<'request' | 'reset'>('request');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -128,7 +131,7 @@ export default function ForgotPasswordScreen() {
             onPress={step === 'request' ? handleRequestCode : handleResetPassword}
             loading={loading}
             disabled={loading}
-            buttonColor={Palette.primary}
+            buttonColor={colors.buttonBg}
             style={styles.btn}
             contentStyle={styles.btnContent}
           >
@@ -140,7 +143,7 @@ export default function ForgotPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: Palette.background,

@@ -24,6 +24,7 @@ import {
 } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
 import {
   FileUploadAsset,
   documentsApi,
@@ -32,12 +33,14 @@ import {
 } from '../../services/api';
 import { downloadDocumentToDevice, shareDocumentRecord } from '../../services/pdfService';
 import { loadCachedSlice, saveCachedSlice } from '../../services/storage';
-import { CardShadow, Palette, Radii, Spacing } from '../../theme/tokens';
+import { CardShadow, Radii, Spacing, ThemePalette } from '../../theme/tokens';
 import { DOCUMENT_TYPES, DocumentRecord, DocumentType, Product } from '../../types';
 import { formatFileSize, formatReadableDate } from '../../utils/dateUtils';
 
 export default function DocumentVaultScreen() {
   const { user } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const userId = user?.id;
   const { isOnline } = useOffline();
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
@@ -271,7 +274,7 @@ export default function DocumentVaultScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => void loadVault(true)}
-              tintColor={Palette.primary}
+              tintColor={colors.primary}
             />
           }
           ListHeaderComponent={
@@ -289,7 +292,7 @@ export default function DocumentVaultScreen() {
                   </View>
                 </View>
                 <Pressable onPress={handlePickDocument} style={styles.vaultUploadPill}>
-                  <MaterialCommunityIcons name="upload" size={14} color={Palette.primary} />
+                  <MaterialCommunityIcons name="upload" size={14} color="#0F295C" />
                   <Text style={styles.vaultUploadPillText}>Upload</Text>
                 </Pressable>
               </View>
@@ -314,13 +317,13 @@ export default function DocumentVaultScreen() {
                   <View
                     style={[
                       styles.docIconBox,
-                      { backgroundColor: isPdf ? Palette.dangerBg : Palette.infoBg },
+                      { backgroundColor: isPdf ? colors.dangerBg : colors.infoBg },
                     ]}
                   >
                     <MaterialCommunityIcons
                       name={isPdf ? 'file-pdf-box' : 'file-image-outline'}
                       size={26}
-                      color={isPdf ? Palette.danger : Palette.info}
+                      color={isPdf ? colors.danger : colors.info}
                     />
                   </View>
                   <View style={styles.docInfo}>
@@ -341,22 +344,22 @@ export default function DocumentVaultScreen() {
 
                 <View style={styles.docActions}>
                   <Pressable onPress={() => void handlePreview(item)} style={styles.docPillBtn}>
-                    <MaterialCommunityIcons name="eye-outline" size={15} color={Palette.primary} />
+                    <MaterialCommunityIcons name="eye-outline" size={15} color={colors.primary} />
                     <Text style={styles.docPillText}>Preview</Text>
                   </Pressable>
                   <Pressable onPress={() => void handleDownload(item)} style={styles.docPillBtn}>
-                    <MaterialCommunityIcons name="download-outline" size={15} color={Palette.primary} />
+                    <MaterialCommunityIcons name="download-outline" size={15} color={colors.primary} />
                     <Text style={styles.docPillText}>Save</Text>
                   </Pressable>
                   <Pressable onPress={() => void handleShare(item)} style={styles.docPillBtn}>
-                    <MaterialCommunityIcons name="share-variant-outline" size={15} color={Palette.primary} />
+                    <MaterialCommunityIcons name="share-variant-outline" size={15} color={colors.primary} />
                     <Text style={styles.docPillText}>Share</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => handleDelete(item)}
                     style={[styles.docPillBtn, styles.docPillDanger]}
                   >
-                    <MaterialCommunityIcons name="delete-outline" size={15} color={Palette.danger} />
+                    <MaterialCommunityIcons name="delete-outline" size={15} color={colors.danger} />
                   </Pressable>
                 </View>
               </AppCard>
@@ -428,7 +431,7 @@ export default function DocumentVaultScreen() {
                 mode="contained"
                 loading={uploading}
                 disabled={uploading}
-                buttonColor={Palette.primary}
+                buttonColor={colors.buttonBg}
                 onPress={handleUploadSubmit}
               >
                 Upload
@@ -446,12 +449,12 @@ export default function DocumentVaultScreen() {
             <Text style={styles.modalSub}>{previewDoc?.fileName}</Text>
 
             {previewLoading ? (
-              <ActivityIndicator style={{ marginVertical: 40 }} color={Palette.primary} />
+              <ActivityIndicator style={{ marginVertical: 40 }} color={colors.primary} />
             ) : previewUri ? (
               <Image source={{ uri: previewUri }} style={styles.previewImg} resizeMode="contain" />
             ) : (
               <View style={styles.pdfNotice}>
-                <MaterialCommunityIcons name="file-pdf-box" size={48} color={Palette.primary} />
+                <MaterialCommunityIcons name="file-pdf-box" size={48} color={colors.primary} />
                 <Text style={styles.pdfNoticeText}>
                   PDF preview opens using your device&apos;s document viewer via Share / Open.
                 </Text>
@@ -465,7 +468,7 @@ export default function DocumentVaultScreen() {
               {previewDoc ? (
                 <Button
                   mode="contained"
-                  buttonColor={Palette.primary}
+                  buttonColor={colors.buttonBg}
                   onPress={() => void handleShare(previewDoc)}
                 >
                   Open / Share
@@ -479,7 +482,7 @@ export default function DocumentVaultScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Palette.background },
   headerPanel: {
     backgroundColor: Palette.surface,
@@ -509,7 +512,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: Radii.md,
-    backgroundColor: Palette.primary,
+    backgroundColor: Palette.buttonBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -523,8 +526,8 @@ const styles = StyleSheet.create({
     borderColor: Palette.border,
   },
   filterPillActive: {
-    backgroundColor: Palette.primary,
-    borderColor: Palette.primary,
+    backgroundColor: Palette.buttonBg,
+    borderColor: Palette.buttonBg,
   },
   filterPillText: { fontSize: 12, fontWeight: '700', color: Palette.textSecondary },
   filterPillTextActive: { color: '#FFFFFF' },
@@ -535,7 +538,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: Palette.primary,
+    backgroundColor: Palette.heroBg,
+    borderWidth: 1,
+    borderColor: Palette.heroBorder,
     borderRadius: Radii.lg,
     padding: Spacing.md,
     marginBottom: Spacing.md,
@@ -561,7 +566,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: Radii.pill,
   },
-  vaultUploadPillText: { fontSize: 12, fontWeight: '800', color: Palette.primary },
+  vaultUploadPillText: { fontSize: 12, fontWeight: '800', color: '#0F295C' },
   docCard: { marginBottom: Spacing.md },
   docHeader: { flexDirection: 'row', gap: Spacing.md, alignItems: 'center' },
   docIconBox: {

@@ -4,17 +4,18 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, SegmentedButtons } from 'react-native-paper';
 import { AppCard, EmptyState, ErrorBanner } from '../components/ui/Common';
+import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
 import { calendarApi, extractErrorMessage } from '../services/api';
-import { Palette, Radii, Spacing } from '../theme/tokens';
+import { Radii, Spacing, ThemePalette } from '../theme/tokens';
 import { CalendarEventItem } from '../types';
 import { formatReadableDate } from '../utils/dateUtils';
 
 const EVENT_COLORS: Record<CalendarEventItem['type'], string> = {
-  warranty_expiry: '#0F295C',
-  extended_expiry: '#1E40AF',
+  warranty_expiry: '#2563EB',
+  extended_expiry: '#3B82F6',
   maintenance: '#D97706',
   amc_expiry: '#0D9488',
-  amc_visit: '#0F766E',
+  amc_visit: '#14B8A6',
 };
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -27,6 +28,8 @@ function toYmd(d: Date): string {
 
 export default function CalendarScreen() {
   const router = useRouter();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const today = useMemo(() => {
     const now = new Date();
     return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
@@ -138,11 +141,11 @@ export default function CalendarScreen() {
       <AppCard>
         <View style={styles.calHeader}>
           <Pressable onPress={() => stepPeriod(-1)} style={styles.navBtn}>
-            <MaterialCommunityIcons name="chevron-left" size={24} color={Palette.primary} />
+            <MaterialCommunityIcons name="chevron-left" size={24} color={colors.primary} />
           </Pressable>
           <Text style={styles.monthLabel}>{monthLabel}</Text>
           <Pressable onPress={() => stepPeriod(1)} style={styles.navBtn}>
-            <MaterialCommunityIcons name="chevron-right" size={24} color={Palette.primary} />
+            <MaterialCommunityIcons name="chevron-right" size={24} color={colors.primary} />
           </Pressable>
         </View>
 
@@ -210,7 +213,7 @@ export default function CalendarScreen() {
       </Text>
 
       {loading && events.length === 0 ? (
-        <ActivityIndicator color={Palette.primary} style={{ marginTop: 20 }} />
+        <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
       ) : selectedDayEvents.length === 0 ? (
         <EmptyState
           icon="calendar-blank-outline"
@@ -227,7 +230,7 @@ export default function CalendarScreen() {
                   <Text style={styles.eventTitle}>{ev.title}</Text>
                   <Text style={styles.eventSub}>{ev.subtitle}</Text>
                 </View>
-                <MaterialCommunityIcons name="chevron-right" size={20} color={Palette.textMuted} />
+                <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
               </View>
             </AppCard>
           </Pressable>
@@ -238,6 +241,7 @@ export default function CalendarScreen() {
 }
 
 function LegendDot({ color, label }: { color: string; label: string }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.legendItem}>
       <View style={[styles.legendDot, { backgroundColor: color }]} />
@@ -246,7 +250,7 @@ function LegendDot({ color, label }: { color: string; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Palette.background },
   content: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: Spacing.xxxl },
   calHeader: {
@@ -273,7 +277,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: Radii.sm,
   },
-  cellSelected: { backgroundColor: Palette.primary },
+  cellSelected: { backgroundColor: Palette.buttonBg },
   cellToday: { backgroundColor: Palette.primaryLight },
   cellDay: { fontSize: 13, fontWeight: '600', color: Palette.textPrimary },
   cellDaySelected: { color: '#FFFFFF', fontWeight: '800' },

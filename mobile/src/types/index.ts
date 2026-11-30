@@ -55,7 +55,7 @@ export interface User {
   email: string;
   phone: string;
   avatarUrl: string;
-  themePreference: 'light' | 'system';
+  themePreference: 'light' | 'dark' | 'system';
   privacyHideAmounts: boolean;
   privacyBiometricLock: boolean;
 }

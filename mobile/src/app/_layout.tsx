@@ -3,19 +3,19 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as Updates from 'expo-updates';
 import React, { useEffect } from 'react';
-import { Alert, useColorScheme } from 'react-native';
+import { Alert } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { OfflineProvider } from '../context/OfflineContext';
-import { DarkPalette, Palette, darkPaperTheme, paperTheme } from '../theme/tokens';
+import { ThemeProvider, useAppTheme } from '../context/ThemeContext';
+import { darkPaperTheme, paperTheme } from '../theme/tokens';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 function AppShell() {
-  const { isLoading, user } = useAuth();
-  const colorScheme = useColorScheme();
-  const isDark = user?.themePreference === 'system' && colorScheme === 'dark';
+  const { isLoading } = useAuth();
+  const { colors, isDark } = useAppTheme();
 
   useEffect(() => {
     if (!isLoading) SplashScreen.hideAsync().catch(() => undefined);
@@ -52,11 +52,11 @@ function AppShell() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: isDark ? DarkPalette.surface : Palette.surface },
-          headerTintColor: isDark ? DarkPalette.primary : Palette.primary,
+          headerStyle: { backgroundColor: colors.surface },
+          headerTintColor: colors.primary,
           headerTitleStyle: { fontWeight: '700', fontSize: 17 },
           headerShadowVisible: false,
-          contentStyle: { backgroundColor: isDark ? DarkPalette.background : Palette.background },
+          contentStyle: { backgroundColor: colors.background },
           animation: 'slide_from_right',
         }}
       >
@@ -84,9 +84,11 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <OfflineProvider>
-          <AppShell />
-        </OfflineProvider>
+        <ThemeProvider>
+          <OfflineProvider>
+            <AppShell />
+          </OfflineProvider>
+        </ThemeProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

@@ -3,7 +3,8 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { TextInput } from 'react-native-paper';
-import { Palette, Radii, Spacing } from '../../theme/tokens';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
+import { Radii, Spacing, ThemePalette } from '../../theme/tokens';
 import { formatReadableDate, toIsoDateOnly } from '../../utils/dateUtils';
 
 interface DatePickerFieldProps {
@@ -23,6 +24,8 @@ export function DatePickerField({
   maximumDate,
   error,
 }: DatePickerFieldProps) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const [showPicker, setShowPicker] = useState(false);
 
   const parsedDate = value ? new Date(`${value.slice(0, 10)}T00:00:00.000Z`) : new Date();
@@ -63,7 +66,7 @@ export function DatePickerField({
         style={[styles.field, Boolean(error) && styles.fieldError]}
       >
         <Text style={styles.valueText}>{value ? formatReadableDate(value) : 'Select date'}</Text>
-        <MaterialCommunityIcons name="calendar-outline" size={20} color={Palette.primary} />
+        <MaterialCommunityIcons name="calendar-outline" size={20} color={colors.primary} />
       </Pressable>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
@@ -88,7 +91,7 @@ export function DatePickerField({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   wrapper: {
     marginBottom: Spacing.md,
   },

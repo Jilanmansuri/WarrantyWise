@@ -24,6 +24,7 @@ import {
 } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
 import { extractErrorMessage, productsApi, repairsApi } from '../../services/api';
 import {
   generateResalePacketPdf,
@@ -32,17 +33,19 @@ import {
   sharePdfFile,
 } from '../../services/pdfService';
 import { loadCachedSlice, saveCachedSlice } from '../../services/storage';
-import { HeroShadow, Palette, Radii, Spacing } from '../../theme/tokens';
+import { HeroShadow, Radii, Spacing, ThemePalette } from '../../theme/tokens';
 import { Product } from '../../types';
 import { formatCurrency, formatFileSize, formatReadableDate } from '../../utils/dateUtils';
 
-const scoreColorFor = (score: number, midThreshold: number) =>
-  score >= 80 ? Palette.success : score >= midThreshold ? Palette.warning : Palette.danger;
+const scoreColorFor = (score: number, midThreshold: number, colors: ThemePalette) =>
+  score >= 80 ? colors.success : score >= midThreshold ? colors.warning : colors.danger;
 
 export default function ProductDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const userId = user?.id;
   const { isOnline, queueMutation } = useOffline();
 
@@ -243,8 +246,8 @@ export default function ProductDetailScreen() {
   const hideAmounts = Boolean(user?.privacyHideAmounts);
   const isOwner = product.isOwner !== false;
 
-  const scoreColor = scoreColorFor(claimReadiness.score, 50);
-  const healthColor = scoreColorFor(healthScore?.score || 0, 60);
+  const scoreColor = scoreColorFor(claimReadiness.score, 50, colors);
+  const healthColor = scoreColorFor(healthScore?.score || 0, 60, colors);
 
   return (
     <>
@@ -310,7 +313,7 @@ export default function ProductDetailScreen() {
                 icon="file-pdf-box"
                 loading={exportingPdf}
                 disabled={exportingPdf}
-                buttonColor={Palette.primary}
+                buttonColor={colors.buttonBg}
                 onPress={handleExportPdf}
                 style={styles.actionBtn}
               >
@@ -320,7 +323,7 @@ export default function ProductDetailScreen() {
                 <Button
                   mode="outlined"
                   icon="delete-outline"
-                  textColor={Palette.danger}
+                  textColor={colors.danger}
                   onPress={handleDeleteProduct}
                 >
                   Delete
@@ -381,10 +384,10 @@ export default function ProductDetailScreen() {
             progress={warrantyMetrics.progressPercent / 100}
             color={
               warrantyMetrics.warrantyStatus === 'Expired'
-                ? Palette.danger
+                ? colors.danger
                 : warrantyMetrics.warrantyStatus === 'Expiring Soon'
-                  ? Palette.warning
-                  : Palette.primary
+                  ? colors.warning
+                  : colors.primary
             }
             style={styles.progressBar}
           />
@@ -455,7 +458,7 @@ export default function ProductDetailScreen() {
             ) : null}
 
             <View style={styles.disclaimerBox}>
-              <MaterialCommunityIcons name="information-outline" size={16} color={Palette.textSecondary} />
+              <MaterialCommunityIcons name="information-outline" size={16} color={colors.textSecondary} />
               <Text style={styles.disclaimerText}>{healthScore.disclaimer}</Text>
             </View>
           </AppCard>
@@ -532,7 +535,7 @@ export default function ProductDetailScreen() {
             </View>
             <View style={styles.qrRow}>
               <View style={styles.qrBox}>
-                <QRCode value={`warrantywise://qr/${product.qrToken}`} size={110} color={Palette.primary} />
+                <QRCode value={`warrantywise://qr/${product.qrToken}`} size={110} color="#0F295C" />
               </View>
               <View style={styles.qrInfo}>
                 <Text style={styles.qrTokenText}>Token: {product.qrToken}</Text>
@@ -574,7 +577,7 @@ export default function ProductDetailScreen() {
                 <MaterialCommunityIcons
                   name={item.passed ? 'check-circle' : 'alert-circle-outline'}
                   size={20}
-                  color={item.passed ? Palette.success : Palette.warning}
+                  color={item.passed ? colors.success : colors.warning}
                 />
                 <View style={styles.checkBody}>
                   <Text style={styles.checkLabel}>
@@ -589,7 +592,7 @@ export default function ProductDetailScreen() {
           </View>
 
           <View style={styles.disclaimerBox}>
-            <MaterialCommunityIcons name="information-outline" size={16} color={Palette.textSecondary} />
+            <MaterialCommunityIcons name="information-outline" size={16} color={colors.textSecondary} />
             <Text style={styles.disclaimerText}>{claimReadiness.disclaimer}</Text>
           </View>
         </AppCard>
@@ -682,7 +685,7 @@ export default function ProductDetailScreen() {
                       <Button
                         mode="text"
                         compact
-                        textColor={Palette.danger}
+                        textColor={colors.danger}
                         onPress={() => handleDeleteRepair(repair._id)}
                       >
                         Delete
@@ -752,7 +755,7 @@ export default function ProductDetailScreen() {
                 <MaterialCommunityIcons
                   name={doc.mimeType.includes('pdf') ? 'file-pdf-box' : 'file-image-outline'}
                   size={24}
-                  color={Palette.primary}
+                  color={colors.primary}
                 />
                 <View style={styles.docInfo}>
                   <Text style={styles.docTitle}>{doc.title}</Text>
@@ -763,7 +766,7 @@ export default function ProductDetailScreen() {
                 <MaterialCommunityIcons
                   name="share-variant-outline"
                   size={20}
-                  color={Palette.primaryAccent}
+                  color={colors.primaryAccent}
                 />
               </Pressable>
             ))
@@ -775,6 +778,7 @@ export default function ProductDetailScreen() {
 }
 
 function KvItem({ label, value }: { label: string; value: string }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.kvItem}>
       <Text style={styles.kvLabel}>{label}</Text>
@@ -783,14 +787,16 @@ function KvItem({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   centerPad: { flex: 1, padding: Spacing.lg },
   container: { flex: 1, backgroundColor: Palette.background },
   content: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: Spacing.xxxl },
   heroCardWrap: { overflow: 'hidden', ...HeroShadow },
   heroBanner: {
-    backgroundColor: Palette.primary,
+    backgroundColor: Palette.heroBg,
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.heroBorder,
     padding: Spacing.lg,
     overflow: 'hidden',
   },

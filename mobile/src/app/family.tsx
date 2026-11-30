@@ -1,25 +1,19 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import {
-  Alert,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, } from 'react-native';
 import { ActivityIndicator, Button, Chip, Switch, TextInput } from 'react-native-paper';
 import { AppCard, EmptyState, ErrorBanner, StatCard, StatusBadge } from '../components/ui/Common';
+import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
 import { extractErrorMessage, familyApi, productsApi } from '../services/api';
-import { Palette, Radii, Spacing } from '../theme/tokens';
+import { Radii, Spacing, ThemePalette } from '../theme/tokens';
 import { FAMILY_RELATIONSHIPS, FamilyDashboardData, FamilyRelationship, Product } from '../types';
 import { formatReadableDate } from '../utils/dateUtils';
 
 export default function FamilyVaultScreen() {
   const router = useRouter();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const [data, setData] = useState<FamilyDashboardData | null>(null);
   const [ownProducts, setOwnProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,7 +78,7 @@ export default function FamilyVaultScreen() {
   };
 
   if (loading && !data) {
-    return <View style={styles.center}><ActivityIndicator size="large" color={Palette.primary} /></View>;
+    return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
   }
 
   const summary = data?.summary;
@@ -93,22 +87,22 @@ export default function FamilyVaultScreen() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadFamily(true)} tintColor={Palette.primary} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadFamily(true)} tintColor={colors.primary} />}
     >
       {error ? <ErrorBanner message={error} onRetry={() => void loadFamily(false)} /> : null}
 
       {summary ? (
         <View style={styles.statsGrid}>
           <StatCard label="Family Members" value={summary.memberCount} icon="account-group-outline" />
-          <StatCard label="Assigned Products" value={summary.assignedProductsCount} icon="devices" accentColor={Palette.primaryAccent} accentBg={Palette.infoBg} />
-          <StatCard label="Active Warranties" value={summary.activeFamilyWarranties} icon="shield-check-outline" accentColor={Palette.success} accentBg={Palette.successBg} />
-          <StatCard label="Shared With Me" value={summary.sharedWithMeCount} icon="share-variant-outline" accentColor={Palette.warning} accentBg={Palette.warningBg} />
+          <StatCard label="Assigned Products" value={summary.assignedProductsCount} icon="devices" accentColor={colors.primaryAccent} accentBg={colors.infoBg} />
+          <StatCard label="Active Warranties" value={summary.activeFamilyWarranties} icon="shield-check-outline" accentColor={colors.success} accentBg={colors.successBg} />
+          <StatCard label="Shared With Me" value={summary.sharedWithMeCount} icon="share-variant-outline" accentColor={colors.warning} accentBg={colors.warningBg} />
         </View>
       ) : null}
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Family Members</Text>
-        <Button mode="contained" compact icon="account-plus-outline" buttonColor={Palette.primary} onPress={() => setMemberModalOpen(true)}>
+        <Button mode="contained" compact icon="account-plus-outline" buttonColor={colors.buttonBg} onPress={() => setMemberModalOpen(true)}>
           Add Member
         </Button>
       </View>
@@ -142,7 +136,7 @@ export default function FamilyVaultScreen() {
                   ])
                 }
               >
-                <MaterialCommunityIcons name="delete-outline" size={20} color={Palette.danger} />
+                <MaterialCommunityIcons name="delete-outline" size={20} color={colors.danger} />
               </Pressable>
             </View>
             <View style={styles.memberStatsRow}>
@@ -194,19 +188,19 @@ export default function FamilyVaultScreen() {
             </View>
             <View style={styles.switchRow}>
               <Text style={styles.switchLabel}>View Shared Warranties</Text>
-              <Switch value={canViewWarranties} onValueChange={setCanViewWarranties} color={Palette.primary} />
+              <Switch value={canViewWarranties} onValueChange={setCanViewWarranties} color={colors.primary} />
             </View>
             <View style={styles.switchRow}>
               <Text style={styles.switchLabel}>View Invoices / Documents</Text>
-              <Switch value={canViewDocuments} onValueChange={setCanViewDocuments} color={Palette.primary} />
+              <Switch value={canViewDocuments} onValueChange={setCanViewDocuments} color={colors.primary} />
             </View>
             <View style={styles.switchRow}>
               <Text style={styles.switchLabel}>Share Reminders</Text>
-              <Switch value={canReceiveReminders} onValueChange={setCanReceiveReminders} color={Palette.primary} />
+              <Switch value={canReceiveReminders} onValueChange={setCanReceiveReminders} color={colors.primary} />
             </View>
             <View style={styles.modalBtns}>
               <Button mode="text" onPress={() => setMemberModalOpen(false)}>Cancel</Button>
-              <Button mode="contained" loading={savingMember} disabled={savingMember} buttonColor={Palette.primary} onPress={handleAddMember}>Add</Button>
+              <Button mode="contained" loading={savingMember} disabled={savingMember} buttonColor={colors.buttonBg} onPress={handleAddMember}>Add</Button>
             </View>
           </View>
         </View>
@@ -225,13 +219,13 @@ export default function FamilyVaultScreen() {
             </ScrollView>
             <View style={styles.switchRow}>
               <Text style={styles.switchLabel}>Share with member&apos;s account</Text>
-              <Switch value={shareOnAssign} onValueChange={setShareOnAssign} color={Palette.primary} />
+              <Switch value={shareOnAssign} onValueChange={setShareOnAssign} color={colors.primary} />
             </View>
             <View style={styles.modalBtns}>
               <Button mode="text" onPress={() => setAssignModalMemberId(null)}>Cancel</Button>
               <Button
                 mode="contained"
-                buttonColor={Palette.primary}
+                buttonColor={colors.buttonBg}
                 disabled={!selectedAssignProductId}
                 onPress={() =>
                   void familyApi
@@ -250,7 +244,7 @@ export default function FamilyVaultScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   container: { flex: 1, backgroundColor: Palette.background },
   content: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: Spacing.xxxl },

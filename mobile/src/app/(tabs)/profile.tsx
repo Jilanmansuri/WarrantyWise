@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Updates from 'expo-updates';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Alert,
   Modal,
@@ -14,22 +14,22 @@ import {
 import { Button, Switch, TextInput } from 'react-native-paper';
 import { AppCard, SectionHeader } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
 import {
-  applyCustomApiUrl,
   authApi,
-  discoverWorkingApiUrl,
   documentsApi,
   extractErrorMessage,
   productsApi,
   repairsApi,
-  resolveApiBaseUrl,
 } from '../../services/api';
 import { generateMultiProductPdf, sharePdfFile } from '../../services/pdfService';
-import { HeroShadow, Palette, Radii, Spacing } from '../../theme/tokens';
+import { HeroShadow, Radii, Spacing, ThemeMode, ThemePalette } from '../../theme/tokens';
 
 export default function ProfileScreen() {
   const router = useRouter();
   const { user, signOut, updateUserLocal } = useAuth();
+  const { colors, themePreference, setThemePreference } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
 
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [name, setName] = useState(user?.name || '');
@@ -37,10 +37,6 @@ export default function ProfileScreen() {
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [exportingPortfolio, setExportingPortfolio] = useState(false);
-
-  const [apiModalOpen, setApiModalOpen] = useState(false);
-  const [apiUrl, setApiUrl] = useState('');
-  const [scanningApi, setScanningApi] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   const handleCheckOtaUpdate = async () => {
@@ -74,10 +70,6 @@ export default function ProfileScreen() {
     }
   };
 
-  useEffect(() => {
-    void resolveApiBaseUrl().then(setApiUrl);
-  }, []);
-
   const handleSaveProfile = async () => {
     if (name.trim().length < 2) {
       Alert.alert('Invalid Name', 'Name must be at least 2 characters.');
@@ -110,13 +102,8 @@ export default function ProfileScreen() {
     }
   };
 
-  const handleThemeChange = async (themePreference: 'light' | 'system') => {
-    try {
-      const updated = await authApi.updateProfile({ themePreference });
-      updateUserLocal(updated);
-    } catch (err) {
-      Alert.alert('Error', extractErrorMessage(err));
-    }
+  const handleThemeChange = (mode: ThemeMode) => {
+    void setThemePreference(mode);
   };
 
   const handleExportPortfolioPdf = async () => {
@@ -137,32 +124,6 @@ export default function ProfileScreen() {
       Alert.alert('Export Failed', extractErrorMessage(err));
     } finally {
       setExportingPortfolio(false);
-    }
-  };
-
-  const handleSaveApiUrl = async () => {
-    const resolved = await applyCustomApiUrl(apiUrl);
-    setApiUrl(resolved);
-    setApiModalOpen(false);
-    Alert.alert('API URL Saved', `Future requests will use ${resolved}`);
-  };
-
-  const handleAutoDetectApiUrl = async () => {
-    setScanningApi(true);
-    try {
-      const found = await discoverWorkingApiUrl({ forceSubnetScan: true });
-      if (found) {
-        setApiUrl(found);
-        setApiModalOpen(false);
-        Alert.alert('Server Connected', `Detected backend at ${found}`);
-      } else {
-        Alert.alert(
-          'Server Not Found',
-          'Ensure backend is running on port 5000 and Windows Firewall allows connections.'
-        );
-      }
-    } finally {
-      setScanningApi(false);
     }
   };
 
@@ -224,21 +185,21 @@ export default function ProfileScreen() {
       <AppCard noPadding style={styles.groupCard}>
         <MenuRow
           icon="file-pdf-box"
-          iconColor={Palette.danger}
-          iconBg={Palette.dangerBg}
+          iconColor={colors.danger}
+          iconBg={colors.dangerBg}
           title="Export Multi-Product PDF Report"
           subtitle={exportingPortfolio ? 'Generating PDF...' : 'Share or save complete warranty portfolio'}
           onPress={handleExportPortfolioPdf}
         />
         {(
           [
-            ['calendar-month-outline', '#0F766E', '#CCFBF1', 'Warranty & Service Calendar', 'Monthly expiries, maintenance & AMC', '/calendar'],
-            ['file-certificate-outline', '#047857', '#D1FAE5', 'AMC Contracts Tracker', 'Annual Maintenance Contracts & visits', '/amc'],
-            ['tools', '#B45309', '#FEF3C7', 'Smart Maintenance Reminders', 'Recurring service schedules & history', '/maintenance'],
-            ['clipboard-check-outline', '#6D28D9', '#EDE9FE', 'Warranty Claim Assistant', 'Checklists, reference numbers & status', '/claims'],
-            ['account-group-outline', '#BE185D', '#FCE7F3', 'Family Product Vault', 'Share warranties across family members', '/family'],
-            ['cloud-sync-outline', '#1D4ED8', '#DBEAFE', 'Offline Cache & Sync Queue', 'Inspect offline changes and sync status', '/offline'],
-            ['bell-cog-outline', Palette.primary, Palette.primaryLight, 'Notification Settings', 'Configure 30d/7d/1d expiry & AMC alerts', '/notifications'],
+            ['calendar-month-outline', colors.emerald, colors.emeraldBg, 'Warranty & Service Calendar', 'Monthly expiries, maintenance & AMC', '/calendar'],
+            ['file-certificate-outline', colors.success, colors.successBg, 'AMC Contracts Tracker', 'Annual Maintenance Contracts & visits', '/amc'],
+            ['tools', colors.warning, colors.warningBg, 'Smart Maintenance Reminders', 'Recurring service schedules & history', '/maintenance'],
+            ['clipboard-check-outline', '#8B5CF6', colors.infoBg, 'Warranty Claim Assistant', 'Checklists, reference numbers & status', '/claims'],
+            ['account-group-outline', '#EC4899', colors.dangerBg, 'Family Product Vault', 'Share warranties across family members', '/family'],
+            ['cloud-sync-outline', colors.info, colors.infoBg, 'Offline Cache & Sync Queue', 'Inspect offline changes and sync status', '/offline'],
+            ['bell-cog-outline', colors.primary, colors.primaryLight, 'Notification Settings', 'Configure 30d/7d/1d expiry & AMC alerts', '/notifications'],
           ] as const
         ).map(([icon, iconColor, iconBg, title, subtitle, route], idx, arr) => (
           <MenuRow
@@ -257,27 +218,36 @@ export default function ProfileScreen() {
       {/* Theme Settings */}
       <SectionHeader title="Appearance & Privacy" />
       <AppCard>
-        <Text style={styles.sectionTitle}>Theme Preference</Text>
+        <Text style={styles.sectionTitle}>Theme Mode</Text>
         <Text style={styles.sectionSub}>
-          WarrantyWise uses a clean light executive theme with dark navy accents.
+          Switch cleanly between Light, Dark, or your device&apos;s system appearance.
         </Text>
         <View style={styles.themeRow}>
-          <Button
-            mode={user?.themePreference !== 'system' ? 'contained' : 'outlined'}
-            buttonColor={user?.themePreference !== 'system' ? Palette.primary : undefined}
-            onPress={() => void handleThemeChange('light')}
-            style={styles.themeBtn}
-          >
-            Light (Default)
-          </Button>
-          <Button
-            mode={user?.themePreference === 'system' ? 'contained' : 'outlined'}
-            buttonColor={user?.themePreference === 'system' ? Palette.primary : undefined}
-            onPress={() => void handleThemeChange('system')}
-            style={styles.themeBtn}
-          >
-            Follow System
-          </Button>
+          {(
+            [
+              ['light', 'Light', 'white-balance-sunny'],
+              ['dark', 'Dark', 'moon-waning-crescent'],
+              ['system', 'System', 'cellphone-cog'],
+            ] as const
+          ).map(([mode, label, icon]) => {
+            const active = themePreference === mode;
+            return (
+              <Pressable
+                key={mode}
+                onPress={() => handleThemeChange(mode)}
+                style={[styles.themeOption, active && styles.themeOptionActive]}
+              >
+                <MaterialCommunityIcons
+                  name={icon}
+                  size={17}
+                  color={active ? '#FFFFFF' : colors.textSecondary}
+                />
+                <Text style={[styles.themeOptionText, active && styles.themeOptionTextActive]}>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       </AppCard>
 
@@ -292,7 +262,7 @@ export default function ProfileScreen() {
           <Switch
             value={Boolean(user?.privacyHideAmounts)}
             onValueChange={(v) => void handleTogglePrivacy('privacyHideAmounts', v)}
-            color={Palette.primary}
+            color={colors.primary}
           />
         </View>
         <View style={styles.switchRow}>
@@ -303,26 +273,18 @@ export default function ProfileScreen() {
           <Switch
             value={Boolean(user?.privacyBiometricLock)}
             onValueChange={(v) => void handleTogglePrivacy('privacyBiometricLock', v)}
-            color={Palette.primary}
+            color={colors.primary}
           />
         </View>
       </AppCard>
 
-      {/* Server & About */}
-      <SectionHeader title="System & Connection" />
+      {/* Updates & About */}
+      <SectionHeader title="System & Updates" />
       <AppCard noPadding style={styles.groupCard}>
         <MenuRow
-          icon="server-network"
-          iconColor="#0F766E"
-          iconBg="#CCFBF1"
-          title="Backend API Server URL"
-          subtitle={apiUrl}
-          onPress={() => setApiModalOpen(true)}
-        />
-        <MenuRow
           icon="cloud-download-outline"
-          iconColor="#1D4ED8"
-          iconBg="#DBEAFE"
+          iconColor={colors.info}
+          iconBg={colors.infoBg}
           title="Check for App Updates"
           subtitle={
             checkingUpdate
@@ -335,8 +297,8 @@ export default function ProfileScreen() {
         />
         <MenuRow
           icon="information-outline"
-          iconColor={Palette.primary}
-          iconBg={Palette.primaryLight}
+          iconColor={colors.primary}
+          iconBg={colors.primaryLight}
           title="About WarrantyWise"
           subtitle="Version 1.0.0 • Smart Warranty & Repair Management"
           onPress={() =>
@@ -352,7 +314,7 @@ export default function ProfileScreen() {
       <Button
         mode="outlined"
         icon="logout"
-        textColor={Palette.danger}
+        textColor={colors.danger}
         onPress={handleLogout}
         style={styles.logoutBtn}
         contentStyle={{ height: 48 }}
@@ -390,54 +352,10 @@ export default function ProfileScreen() {
                 mode="contained"
                 loading={savingProfile}
                 disabled={savingProfile}
-                buttonColor={Palette.primary}
+                buttonColor={colors.buttonBg}
                 onPress={handleSaveProfile}
               >
                 Save
-              </Button>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* API URL Modal */}
-      <Modal visible={apiModalOpen} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Backend API URL</Text>
-            <Text style={styles.sectionSub}>
-              Enter an IP address (e.g. 192.168.1.130) or full URL. Leave blank to reset to default.
-            </Text>
-            <TextInput
-              mode="outlined"
-              label="Server IP or API URL"
-              placeholder="192.168.1.130 or http://192.168.1.130:5000/api"
-              value={apiUrl}
-              onChangeText={setApiUrl}
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={[styles.modalInput, { marginTop: Spacing.md }]}
-              outlineStyle={styles.outline}
-            />
-            <View style={styles.modalBtns}>
-              <Button
-                mode="text"
-                loading={scanningApi}
-                disabled={scanningApi}
-                onPress={handleAutoDetectApiUrl}
-              >
-                Auto-Find
-              </Button>
-              <Button mode="text" onPress={() => setApiModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button
-                mode="contained"
-                buttonColor={Palette.primary}
-                disabled={scanningApi}
-                onPress={handleSaveApiUrl}
-              >
-                Save URL
               </Button>
             </View>
           </View>
@@ -449,8 +367,8 @@ export default function ProfileScreen() {
 
 function MenuRow({
   icon,
-  iconColor = Palette.primary,
-  iconBg = Palette.primaryLight,
+  iconColor,
+  iconBg,
   title,
   subtitle,
   onPress,
@@ -464,6 +382,8 @@ function MenuRow({
   onPress: () => void;
   isLast?: boolean;
 }) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -473,8 +393,8 @@ function MenuRow({
         pressed && styles.menuRowPressed,
       ]}
     >
-      <View style={[styles.menuIcon, { backgroundColor: iconBg }]}>
-        <MaterialCommunityIcons name={icon} size={20} color={iconColor} />
+      <View style={[styles.menuIcon, { backgroundColor: iconBg ?? colors.primaryLight }]}>
+        <MaterialCommunityIcons name={icon} size={20} color={iconColor ?? colors.primary} />
       </View>
       <View style={styles.menuText}>
         <Text style={styles.menuTitle}>{title}</Text>
@@ -482,16 +402,18 @@ function MenuRow({
           {subtitle}
         </Text>
       </View>
-      <MaterialCommunityIcons name="chevron-right" size={20} color={Palette.textMuted} />
+      <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Palette.background },
   content: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: Spacing.xxxl },
   heroAccountCard: {
-    backgroundColor: Palette.primary,
+    backgroundColor: Palette.heroBg,
+    borderWidth: 1,
+    borderColor: Palette.heroBorder,
     borderRadius: Radii.xl,
     padding: Spacing.xl,
     overflow: 'hidden',
@@ -560,7 +482,24 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: '700', color: Palette.textPrimary },
   sectionSub: { fontSize: 12, color: Palette.textSecondary, marginTop: 3 },
   themeRow: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.md },
-  themeBtn: { flex: 1, borderRadius: Radii.md },
+  themeOption: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surfaceMuted,
+  },
+  themeOptionActive: {
+    backgroundColor: Palette.buttonBg,
+    borderColor: Palette.buttonBg,
+  },
+  themeOptionText: { fontSize: 13, fontWeight: '700', color: Palette.textSecondary },
+  themeOptionTextActive: { color: '#FFFFFF' },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',

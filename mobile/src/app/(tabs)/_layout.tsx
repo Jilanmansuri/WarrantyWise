@@ -5,10 +5,13 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandLogo } from '../../components/ui/Common';
 import { useAuth } from '../../context/AuthContext';
-import { CardShadow, Palette, Radii, Spacing } from '../../theme/tokens';
+import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
+import { CardShadow, Radii, Spacing, ThemePalette } from '../../theme/tokens';
 
 export default function TabsLayout() {
   const { user, isLoading } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 10);
 
@@ -20,23 +23,23 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerStyle: {
-          backgroundColor: Palette.surface,
+          backgroundColor: colors.surface,
           elevation: 0,
           shadowOpacity: 0,
           borderBottomWidth: 1,
-          borderBottomColor: Palette.border,
+          borderBottomColor: colors.border,
         },
         headerTitleStyle: {
-          color: Palette.primary,
+          color: colors.primary,
           fontWeight: '800',
           fontSize: 18,
           letterSpacing: -0.3,
         },
-        tabBarActiveTintColor: Palette.primary,
-        tabBarInactiveTintColor: Palette.textMuted,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
-          backgroundColor: Palette.surface,
-          borderTopColor: Palette.border,
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
           borderTopWidth: 1,
           height: 64 + bottomInset,
           paddingBottom: bottomInset + 4,
@@ -120,7 +123,7 @@ export default function TabsLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   brandTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -136,7 +139,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 36,
     borderRadius: Radii.pill,
-    backgroundColor: Palette.primary,
+    backgroundColor: Palette.buttonBg,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: -2,

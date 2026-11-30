@@ -4,10 +4,13 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 import { AppCard, EmptyState, StatusBadge } from '../components/ui/Common';
 import { useOffline } from '../context/OfflineContext';
-import { Palette, Radii, Spacing } from '../theme/tokens';
+import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
+import { Radii, Spacing, ThemePalette } from '../theme/tokens';
 import { formatReadableDate } from '../utils/dateUtils';
 
 export default function OfflineSyncScreen() {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const {
     isOnline,
     isSyncing,
@@ -28,7 +31,7 @@ export default function OfflineSyncScreen() {
           <MaterialCommunityIcons
             name={isOnline ? 'cloud-check-outline' : 'cloud-off-outline'}
             size={28}
-            color={isOnline ? Palette.success : Palette.warning}
+            color={isOnline ? colors.success : colors.warning}
           />
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>{isOnline ? 'Connected' : 'Offline Mode Active'}</Text>
@@ -51,7 +54,7 @@ export default function OfflineSyncScreen() {
           icon="sync"
           loading={isSyncing}
           disabled={!isOnline || isSyncing || pendingCount === 0}
-          buttonColor={Palette.primary}
+          buttonColor={colors.buttonBg}
           onPress={() => void syncNow()}
           style={{ marginTop: Spacing.md, borderRadius: Radii.md }}
         >
@@ -91,7 +94,7 @@ export default function OfflineSyncScreen() {
               <Button
                 mode="text"
                 compact
-                textColor={Palette.danger}
+                textColor={colors.danger}
                 onPress={() => void discardMutation(item.id)}
               >
                 Discard
@@ -104,7 +107,7 @@ export default function OfflineSyncScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Palette.background },
   content: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: Spacing.xxxl },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },

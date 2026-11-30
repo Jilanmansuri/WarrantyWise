@@ -15,13 +15,16 @@ import {
 } from 'react-native';
 import { ActivityIndicator, Button, Checkbox, Chip, TextInput } from 'react-native-paper';
 import { AppCard, EmptyState, ErrorBanner, StatusBadge } from '../components/ui/Common';
+import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
 import { claimsApi, documentsApi, extractErrorMessage, productsApi } from '../services/api';
-import { Palette, Radii, Spacing } from '../theme/tokens';
+import { Radii, Spacing, ThemePalette } from '../theme/tokens';
 import { CLAIM_STATUSES, ClaimStatus, Product, WarrantyClaimRecord } from '../types';
 import { formatReadableDate } from '../utils/dateUtils';
 
 export default function ClaimsScreen() {
   const { productId: paramProductId } = useLocalSearchParams<{ productId?: string }>();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const [claims, setClaims] = useState<WarrantyClaimRecord[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [disclaimer, setDisclaimer] = useState('');
@@ -193,19 +196,19 @@ export default function ClaimsScreen() {
 
       {disclaimer ? (
         <View style={styles.disclaimer}>
-          <MaterialCommunityIcons name="information-outline" size={16} color={Palette.textSecondary} />
+          <MaterialCommunityIcons name="information-outline" size={16} color={colors.textSecondary} />
           <Text style={styles.disclaimerText}>{disclaimer}</Text>
         </View>
       ) : null}
 
       {loading && claims.length === 0 ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={Palette.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : (
         <FlatList
           data={claims}
           keyExtractor={(item) => item._id}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadClaims(true)} tintColor={Palette.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadClaims(true)} tintColor={colors.primary} />}
           ListEmptyComponent={
             <EmptyState
               icon="clipboard-check-outline"
@@ -237,7 +240,7 @@ export default function ClaimsScreen() {
                   <Button
                     mode="text"
                     compact
-                    textColor={Palette.danger}
+                    textColor={colors.danger}
                     onPress={() =>
                       Alert.alert('Delete Claim', 'Remove this claim record?', [
                         { text: 'Cancel', style: 'cancel' },
@@ -275,7 +278,7 @@ export default function ClaimsScreen() {
                   onPress={() => setChecklist((prev) => prev.map((x) => (x.key === c.key ? { ...x, completed: !x.completed } : x)))}
                   style={styles.checkRow}
                 >
-                  <Checkbox status={c.completed ? 'checked' : 'unchecked'} color={Palette.primary} />
+                  <Checkbox status={c.completed ? 'checked' : 'unchecked'} color={colors.primary} />
                   <Text style={styles.checkLabel}>{c.label}</Text>
                 </Pressable>
               ))}
@@ -296,7 +299,7 @@ export default function ClaimsScreen() {
               <TextInput mode="outlined" label="Notes" value={notes} onChangeText={setNotes} multiline numberOfLines={2} style={styles.input} />
               <View style={styles.modalBtns}>
                 <Button mode="text" onPress={() => setModalOpen(false)}>Cancel</Button>
-                <Button mode="contained" loading={saving} disabled={saving} buttonColor={Palette.primary} onPress={handleSave}>Save</Button>
+                <Button mode="contained" loading={saving} disabled={saving} buttonColor={colors.buttonBg} onPress={handleSave}>Save</Button>
               </View>
             </View>
           </ScrollView>
@@ -306,14 +309,14 @@ export default function ClaimsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Palette.background },
   topBar: { backgroundColor: Palette.surface, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Palette.border },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   chips: { gap: 8, paddingVertical: 4 },
   chip: { backgroundColor: Palette.background },
   chipSel: { backgroundColor: Palette.primaryLight },
-  addBtn: { width: 42, height: 42, borderRadius: Radii.md, backgroundColor: Palette.primary, alignItems: 'center', justifyContent: 'center' },
+  addBtn: { width: 42, height: 42, borderRadius: Radii.md, backgroundColor: Palette.buttonBg, alignItems: 'center', justifyContent: 'center' },
   pad: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
   disclaimer: { flexDirection: 'row', gap: 8, marginHorizontal: Spacing.lg, marginTop: Spacing.md, padding: Spacing.md, backgroundColor: Palette.surface, borderRadius: Radii.md, borderWidth: 1, borderColor: Palette.border },
   disclaimerText: { flex: 1, fontSize: 11, color: Palette.textSecondary, lineHeight: 16 },

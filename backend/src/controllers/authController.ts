@@ -25,7 +25,7 @@ export const updateProfileSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
   phone: z.string().trim().max(30).optional(),
   avatarUrl: z.string().trim().url().or(z.literal('')).optional(),
-  themePreference: z.enum(['light', 'system']).optional(),
+  themePreference: z.enum(['light', 'dark', 'system']).optional(),
   privacyHideAmounts: z.boolean().optional(),
   privacyBiometricLock: z.boolean().optional(),
 });

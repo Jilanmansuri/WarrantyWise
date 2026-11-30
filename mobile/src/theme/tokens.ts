@@ -1,12 +1,48 @@
 import { Platform } from 'react-native';
 import { MD3DarkTheme, MD3LightTheme, configureFonts } from 'react-native-paper';
 
-export const Palette = {
-  primary: '#0F295C', // Deep authoritative navy blue
+export type ThemeMode = 'light' | 'dark' | 'system';
+
+export interface ThemePalette {
+  primary: string;
+  primaryDark: string;
+  primaryAccent: string;
+  primaryLight: string;
+  primaryMuted: string;
+  heroBg: string;
+  heroBorder: string;
+  buttonBg: string;
+  buttonText: string;
+  emerald: string;
+  emeraldBright: string;
+  emeraldBg: string;
+  background: string;
+  surface: string;
+  surfaceMuted: string;
+  border: string;
+  textPrimary: string;
+  textSecondary: string;
+  textMuted: string;
+  success: string;
+  successBg: string;
+  warning: string;
+  warningBg: string;
+  danger: string;
+  dangerBg: string;
+  info: string;
+  infoBg: string;
+}
+
+export const LightPalette: ThemePalette = {
+  primary: '#0F295C',
   primaryDark: '#091B40',
   primaryAccent: '#1E40AF',
   primaryLight: '#E8EEF9',
   primaryMuted: '#3B5998',
+  heroBg: '#0F295C',
+  heroBorder: '#1E3A8A',
+  buttonBg: '#0F295C',
+  buttonText: '#FFFFFF',
   emerald: '#059669',
   emeraldBright: '#34D399',
   emeraldBg: '#ECFDF5',
@@ -25,21 +61,39 @@ export const Palette = {
   dangerBg: '#FEE2E2',
   info: '#1D4ED8',
   infoBg: '#DBEAFE',
-} as const;
+};
 
-export const DarkPalette = {
+export const DarkPalette: ThemePalette = {
   primary: '#60A5FA',
-  primaryAccent: '#3B82F6',
-  primaryLight: '#1E293B',
+  primaryDark: '#091122',
+  primaryAccent: '#93C5FD',
+  primaryLight: '#172554',
   primaryMuted: '#93C5FD',
+  heroBg: '#102145',
+  heroBorder: '#1E3A8A',
+  buttonBg: '#2563EB',
+  buttonText: '#FFFFFF',
+  emerald: '#34D399',
+  emeraldBright: '#34D399',
+  emeraldBg: '#064E3B',
   background: '#0B1120',
   surface: '#111827',
-  surfaceMuted: '#1F2937',
-  border: '#334155',
+  surfaceMuted: '#1E293B',
+  border: '#273549',
   textPrimary: '#F8FAFC',
   textSecondary: '#CBD5E1',
   textMuted: '#94A3B8',
-} as const;
+  success: '#4ADE80',
+  successBg: '#052E16',
+  warning: '#FBBF24',
+  warningBg: '#451A03',
+  danger: '#F87171',
+  dangerBg: '#450A0A',
+  info: '#60A5FA',
+  infoBg: '#172554',
+};
+
+export const Palette = LightPalette;
 
 export const Spacing = {
   xs: 4,
@@ -101,19 +155,19 @@ export const paperTheme = {
   fonts: configureFonts({ config: {} }),
   colors: {
     ...MD3LightTheme.colors,
-    primary: Palette.primary,
+    primary: LightPalette.primary,
     onPrimary: '#FFFFFF',
-    primaryContainer: Palette.primaryLight,
-    onPrimaryContainer: Palette.primary,
-    secondary: Palette.primaryAccent,
+    primaryContainer: LightPalette.primaryLight,
+    onPrimaryContainer: LightPalette.primary,
+    secondary: LightPalette.primaryAccent,
     onSecondary: '#FFFFFF',
-    background: Palette.background,
-    surface: Palette.surface,
-    surfaceVariant: Palette.surfaceMuted,
-    onSurface: Palette.textPrimary,
-    onSurfaceVariant: Palette.textSecondary,
-    outline: Palette.border,
-    error: Palette.danger,
+    background: LightPalette.background,
+    surface: LightPalette.surface,
+    surfaceVariant: LightPalette.surfaceMuted,
+    onSurface: LightPalette.textPrimary,
+    onSurfaceVariant: LightPalette.textSecondary,
+    outline: LightPalette.border,
+    error: LightPalette.danger,
   },
 };
 
@@ -123,8 +177,8 @@ export const darkPaperTheme = {
   fonts: configureFonts({ config: {} }),
   colors: {
     ...MD3DarkTheme.colors,
-    primary: DarkPalette.primary,
-    onPrimary: '#0B1120',
+    primary: DarkPalette.buttonBg,
+    onPrimary: '#FFFFFF',
     primaryContainer: DarkPalette.primaryLight,
     onPrimaryContainer: DarkPalette.textPrimary,
     secondary: DarkPalette.primaryAccent,
@@ -135,6 +189,6 @@ export const darkPaperTheme = {
     onSurface: DarkPalette.textPrimary,
     onSurfaceVariant: DarkPalette.textSecondary,
     outline: DarkPalette.border,
-    error: '#F87171',
+    error: DarkPalette.danger,
   },
 };
